@@ -518,7 +518,7 @@ class Stats(commands.Cog):
                     new_mmrs.append(player["newMmr"])
                     deltas.append(player["delta"])
                 else:
-                    new_mmrs.append(player["prevMmr"] + calced_deltas[i])
+                    new_mmrs.append(max(0, player["prevMmr"] + calced_deltas[i]))
                     deltas.append(calced_deltas[i])
         len_names = max(map(len, names))
         len_old_mmrs = len(str(max(old_mmrs)))
@@ -1533,7 +1533,7 @@ class Stats(commands.Cog):
             for player in team["scores"]:
                 names.append(player["playerName"])
                 old_mmrs.append(player["prevMmr"])
-                new_mmrs.append(player["prevMmr"] + calced_deltas[i])
+                new_mmrs.append(max(0, player["prevMmr"] + calced_deltas[i]))
                 deltas.append(calced_deltas[i])
         len_names = max(map(len, names))
         len_old_mmrs = len(str(max(old_mmrs)))
