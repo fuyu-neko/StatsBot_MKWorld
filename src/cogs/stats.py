@@ -369,6 +369,7 @@ class Stats(commands.Cog):
         name: str | None = None,
         game_mode: str | None = None,
     ):
+        await interaction.response.defer()
         if name is None:
             name = str(interaction.user.id)
 
@@ -394,7 +395,7 @@ class Stats(commands.Cog):
                 break
 
         if not candidates:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 f"No verified matches found for {player_name_for_error}.",
                 ephemeral=True,
             )
@@ -455,16 +456,17 @@ class Stats(commands.Cog):
         embed.set_image(
             url=os.getenv("WEBSITE_URL") + f"/TableImage/{last_event['changeId']}.png"
         )
-        await interaction.response.send_message(embed=embed)
+        await interaction.followup.send(embed=embed)
 
     @app_commands.command(
         name="table", description=f"Show {cfg.DISPLAY_NAME} Match Details"
     )
     @app_commands.describe(table_id="Table ID")
     async def table(self, interaction: discord.Interaction, table_id: str):
+        await interaction.response.defer()
         table_details = await api.fetch_table(table_id=table_id)
         if table_details is None:
-            await interaction.response.send_message("Table not found!", ephemeral=True)
+            await interaction.followup.send("Table not found!", ephemeral=True)
             return
 
         page_url = os.getenv("WEBSITE_URL") + f"/TableDetails/{table_id}"
@@ -502,7 +504,7 @@ class Stats(commands.Cog):
         except MmrDataError as e:
             embed.add_field(name="Expected MMR Changes", value=str(e), inline=True)
             embed.set_image(url=f"{os.getenv('WEBSITE_URL')}/TableImage/{table_id}.png")
-            await interaction.response.send_message(embed=embed)
+            await interaction.followup.send(embed=embed)
             return
 
         mmr_message = "```\n"
@@ -537,13 +539,14 @@ class Stats(commands.Cog):
             url=(os.getenv("WEBSITE_URL") + f"/TableImage/{table_details['id']}.png")
         )
 
-        await interaction.response.send_message(embed=embed)
+        await interaction.followup.send(embed=embed)
 
     @app_commands.command(
         name="namelog", description="View a player's name change history"
     )
     @app_commands.describe(name="Player name, discord id, or mkc id (optional)")
     async def namelog(self, interaction: discord.Interaction, name: str | None = None):
+        await interaction.response.defer()
         if name is None:
             name = str(interaction.user.id)
         player = await data_handler.fetch_player_info(
@@ -551,7 +554,7 @@ class Stats(commands.Cog):
         )
 
         if player is None:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 f"Player '{name}' not found.", ephemeral=True
             )
             return
@@ -576,13 +579,14 @@ class Stats(commands.Cog):
             icon_url="https://raw.githubusercontent.com/VikeMK/Lounge-API/refs/heads/main/src/Lounge.Web/wwwroot/favicon.ico",
         )
 
-        await interaction.response.send_message(embed=embed)
+        await interaction.followup.send(embed=embed)
 
     @app_commands.command(
         name="fc", description=f"Show {cfg.DISPLAY_NAME} Player Friend Code"
     )
     @app_commands.describe(name="Player name, discord id, or mkc id (optional)")
     async def fc(self, interaction: discord.Interaction, name: str | None = None):
+        await interaction.response.defer()
         if name is None:
             name = str(interaction.user.id)
         player = await data_handler.fetch_player(
@@ -590,7 +594,7 @@ class Stats(commands.Cog):
         )
 
         if player is None:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 f"Player '{name}' not found.", ephemeral=True
             )
             return
@@ -607,7 +611,7 @@ class Stats(commands.Cog):
             icon_url="https://raw.githubusercontent.com/VikeMK/Lounge-API/refs/heads/main/src/Lounge.Web/wwwroot/favicon.ico",
         )
 
-        await interaction.response.send_message(embed=embed)
+        await interaction.followup.send(embed=embed)
 
     @app_commands.command(
         name="tiers", description=f"Show {cfg.DISPLAY_NAME} Player Performance by Tier"
@@ -1513,15 +1517,16 @@ class Stats(commands.Cog):
     @app_commands.command(name="calc", description="Calculate Expected MMR changes")
     @app_commands.describe(table_id="Table ID for the match")
     async def calc(self, interaction: discord.Interaction, table_id: str):
+        await interaction.response.defer()
         table_details = await api.fetch_table(table_id=table_id)
         if table_details is None:
-            await interaction.response.send_message("Table not found!", ephemeral=True)
+            await interaction.followup.send("Table not found!", ephemeral=True)
             return
 
         try:
             calced_deltas = calc_mmr_deltas(table_details)
         except MmrDataError as e:
-            await interaction.response.send_message(str(e), ephemeral=True)
+            await interaction.followup.send(str(e), ephemeral=True)
             return
 
         mmr_message = "```\n"
@@ -1563,7 +1568,7 @@ class Stats(commands.Cog):
             text="MKCentral Lounge",
             icon_url="https://raw.githubusercontent.com/VikeMK/Lounge-API/refs/heads/main/src/Lounge.Web/wwwroot/favicon.ico",
         )
-        await interaction.response.send_message(embed=embed)
+        await interaction.followup.send(embed=embed)
 
     @app_commands.command(
         name="streak", description=f"Show {cfg.DISPLAY_NAME} Player Win/Loss Streaks"

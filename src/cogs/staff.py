@@ -21,6 +21,7 @@ class Staff(commands.Cog):
     @app_commands.describe(name="Player name, discord id, or mkc id (optional)")
     @is_mod()
     async def data(self, interaction: discord.Interaction, name: str | None = None):
+        await interaction.response.defer()
         if name is None:
             name = str(interaction.user.id)
         player = await data_handler.fetch_player(
@@ -28,7 +29,7 @@ class Staff(commands.Cog):
         )
 
         if player is None:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 f"Player '{name}' not found.", ephemeral=True
             )
             return
@@ -69,7 +70,7 @@ class Staff(commands.Cog):
             text="MKCentral Lounge",
             icon_url="https://raw.githubusercontent.com/VikeMK/Lounge-API/refs/heads/main/src/Lounge.Web/wwwroot/favicon.ico",
         )
-        await interaction.response.send_message(embed=embed)
+        await interaction.followup.send(embed=embed)
 
 
 async def setup(bot):
