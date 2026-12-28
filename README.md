@@ -6,7 +6,7 @@
 
 ## English
 
-A Discord bot that provides player statistics and Mogi data for **Mario Kart World** via the [MKCentral Lounge API](https://github.com/VikeMK/Lounge-API).
+A Discord bot that provides player statistics and Mogi data for **Mario Kart World** and **Mario Kart 8 Deluxe** via the [MKCentral Lounge API](https://github.com/VikeMK/Lounge-API).
 
 ### Features
 
@@ -17,16 +17,24 @@ Players can be looked up by **lounge name**, **Discord ID**, **MKC ID**, or **Fr
 | Command | Description |
 |---|---|
 | `/mmr` | Display MMR for one or more players |
+| `/averagemmr` | Show a player's average MMR |
+| `/peakmmr` | Show a player's peak MMR |
 | `/stats` | Show detailed statistics with an MMR history chart |
 | `/lastmatch` | View a player's most recent match |
 | `/table` | Look up a specific match by Table ID |
 | `/fc` | Retrieve a player's Nintendo Switch Friend Code |
 | `/namelog` | View a player's name change history |
 | `/tiers` | Show performance broken down by tier |
+| `/fs` | Show performance broken down by format |
 | `/h2h` | Compare two players' shared matches (head-to-head) |
+| `/partner` | Compare two players' shared matches as partners |
 | `/scores` | Show a player's score breakdown |
 | `/calc` | Calculate expected MMR changes for a specific match |
+| `/predict` | Predict MMR changes for each finish position from a room post |
 | `/streak` | Show a player's win/loss streaks |
+| `/dd` | Show matches played and net MMR per day (last 14 days) |
+| `/wd` | Show matches played and net MMR per week |
+| `/md` | Show matches played and net MMR per month |
 
 **Staff commands** (require the role configured by `Mods_Role_ID`)
 
@@ -39,7 +47,6 @@ See [docs/COMMANDS.md](./docs/COMMANDS.md) for full parameter details.
 ### Documentation
 
 - **[docs/COMMANDS.md](./docs/COMMANDS.md)** — full command reference with all parameters
-- **[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)** — server deployment workflow (initial setup, routine deploy, rollback)
 
 ### Prerequisites
 
@@ -70,14 +77,14 @@ uv run src/main.py
 Create a `.env` file in the project root with the following:
 
 ```env
+GAME=mkworld
 ENVIRONMENT=staging
 DISCORD_BOT_TOKEN_STAGING=your_discord_bot_token_for_staging
 DISCORD_BOT_TOKEN_PRODUCTION=your_discord_bot_token_for_production
-CURRENT_SEASON=2
+CURRENT_SEASON=3
 WEBSITE_URL=https://lounge.mkcentral.com
 MKCentral_Site_URL=https://mkcentral.com
 DEBUG_MODE=True
-Mods_Server_ID=your_server_id
 Mods_Role_ID=your_mod_role_id
 ```
 
@@ -91,7 +98,7 @@ Mods_Role_ID=your_mod_role_id
 | `WEBSITE_URL` | MKCentral Lounge API base URL |
 | `MKCentral_Site_URL` | MKCentral website URL |
 | `DEBUG_MODE` | Enable debug logging (`True`/`False`) |
-| `Mods_Role_ID` | Discord role ID for staff permissions |
+| `Mods_Role_ID` | Discord role ID for staff permissions (separate multiple IDs with commas) |
 
 
 ### Docker
@@ -137,7 +144,7 @@ This project is licensed under the [MIT License](LICENSE).
 
 ## 日本語
 
-[MKCentral Lounge API](https://github.com/VikeMK/Lounge-API) を利用して、**マリオカートワールド** のプレイヤー統計情報や模擬データを提供する Discord Bot です。
+[MKCentral Lounge API](https://github.com/VikeMK/Lounge-API) を利用して、**マリオカートワールド** と **マリオカート8 デラックス** のプレイヤー統計情報や模擬データを提供する Discord Bot です。
 
 ### 機能
 
@@ -148,16 +155,24 @@ This project is licensed under the [MIT License](LICENSE).
 | コマンド | 説明 |
 |---|---|
 | `/mmr` | 1 人または複数プレイヤーの MMR を表示 |
+| `/averagemmr` | プレイヤーの平均 MMR を表示 |
+| `/peakmmr` | プレイヤーの最高 MMR を表示 |
 | `/stats` | MMR 推移グラフ付きの詳細な統計情報を表示 |
 | `/lastmatch` | プレイヤーの直近の試合を表示 |
 | `/table` | テーブル ID で特定の試合を検索 |
 | `/fc` | プレイヤーの Nintendo Switch フレンドコードを取得 |
 | `/namelog` | プレイヤーの名前変更履歴を表示 |
 | `/tiers` | ティア別のパフォーマンスを表示 |
+| `/fs` | フォーマット別のパフォーマンスを表示 |
 | `/h2h` | 指定したプレイヤー間の戦績を表示 |
+| `/partner` | 2 人のプレイヤーが同じチームで参加した試合の戦績を表示 |
 | `/scores` | プレイヤーのスコア内訳を表示 |
 | `/calc` | テーブル ID を指定して、予想される MMR 変動を計算 |
+| `/predict` | 部屋の投稿文から、順位ごとの MMR 変動を予測 |
 | `/streak` | プレイヤーの連勝・連敗を表示 |
+| `/dd` | 直近 14 日間の日ごとの試合数と MMR 増減を表示 |
+| `/wd` | 週ごとの試合数と MMR 増減を表示 |
+| `/md` | 月ごとの試合数と MMR 増減を表示 |
 
 **スタッフコマンド**（`Mods_Role_ID` で指定したロールが必要）
 
@@ -170,7 +185,6 @@ This project is licensed under the [MIT License](LICENSE).
 ### ドキュメント
 
 - **[docs/COMMANDS.md](./docs/COMMANDS.md)** — 全コマンドのパラメータを含む詳細リファレンス
-- **[docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md)** — サーバーデプロイ運用（初期セットアップ、通常デプロイ、ロールバック）
 
 ### 前提条件
 
@@ -201,10 +215,11 @@ uv run src/main.py
 プロジェクトルートに `.env` ファイルを作成し、以下の値を設定してください。
 
 ```env
+GAME=mkworld
 ENVIRONMENT=staging
 DISCORD_BOT_TOKEN_STAGING=your_discord_bot_token_for_staging
 DISCORD_BOT_TOKEN_PRODUCTION=your_discord_bot_token_for_production
-CURRENT_SEASON=2
+CURRENT_SEASON=3
 WEBSITE_URL=https://lounge.mkcentral.com
 MKCentral_Site_URL=https://mkcentral.com
 DEBUG_MODE=True
@@ -221,8 +236,7 @@ Mods_Role_ID=your_mod_role_id
 | `WEBSITE_URL` | MKCentral Lounge API のベース URL |
 | `MKCentral_Site_URL` | MKCentral ウェブサイトの URL |
 | `DEBUG_MODE` | デバッグログの有効化（`True`/`False`） |
-| `Mods_Server_ID` | スタッフコマンド用の Discord サーバー ID |
-| `Mods_Role_ID` | スタッフ権限用の Discord ロール ID |
+| `Mods_Role_ID` | スタッフ権限用の Discord ロール ID（複数ある場合はカンマ区切り） |
 
 
 ### Docker

@@ -88,6 +88,16 @@ Compare two players' shared matches (head-to-head).
 | `season` | No | Season number (default: current season) |
 | `game_mode` | No | `24p` or `12p` (default: `24p`). MKWorld only — not shown when `GAME=mk8dx` |
 
+#### `/partner`
+Compare two players' shared matches as partners (matches where they were on the same team).
+
+| Parameter | Required | Description |
+|---|---|---|
+| `name1` | Yes | First player (lounge name, Discord ID, or MKC ID) |
+| `name2` | No | Second player (defaults to you) |
+| `season` | No | Season number (default: current season) |
+| `game_mode` | No | `24p` or `12p` (default: `24p`). MKWorld only — not shown when `GAME=mk8dx` |
+
 #### `/scores`
 Show a player's score breakdown.
 
@@ -106,6 +116,14 @@ Calculate expected MMR changes for a specific match.
 | Parameter | Required | Description |
 |---|---|---|
 | `table_id` | Yes | Table ID for the match |
+
+#### `/predict`
+Predict the MMR change for each finish position from a room post. Rooms of 12 or 24 players are supported (12 only when `GAME=mk8dx`). The result is an estimate that assumes the other teams finish in seed order.
+
+| Parameter | Required | Description |
+|---|---|---|
+| `text` | Yes | The room post, with entries like `1. name (5831 MMR)` or `1. a, b, c (5630 MMR)` |
+| `seed` | No | Your seed (defaults to the team containing your lounge name) |
 
 #### `/streak`
 Show a player's win/loss streaks.
@@ -261,6 +279,16 @@ MMR 推移グラフ付きの詳細なプレイヤー統計情報を表示。
 | `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
 | `game_mode` | No | `24p` または `12p`（デフォルト: `24p`）。MKWorld 専用で、`GAME=mk8dx` では表示されません |
 
+#### `/partner`
+2 人のプレイヤーが同じチームで参加した試合の戦績を表示。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `name1` | Yes | 1 人目のプレイヤー（ラウンジ名・Discord ID・MKC ID） |
+| `name2` | No | 2 人目のプレイヤー（省略時は実行者） |
+| `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
+| `game_mode` | No | `24p` または `12p`（デフォルト: `24p`）。MKWorld 専用で、`GAME=mk8dx` では表示されません |
+
 #### `/scores`
 プレイヤーのスコア内訳を表示。
 
@@ -279,6 +307,14 @@ MMR 推移グラフ付きの詳細なプレイヤー統計情報を表示。
 | パラメータ | 必須 | 説明 |
 |---|---|---|
 | `table_id` | Yes | 試合のテーブル ID |
+
+#### `/predict`
+部屋の投稿文から、順位ごとの MMR 変動を予測。12 人または 24 人の部屋に対応（`GAME=mk8dx` では 12 人のみ）。ほかのチームがシード順に並ぶと仮定した目安です。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `text` | Yes | 部屋の投稿文（`1. name (5831 MMR)` や `1. a, b, c (5630 MMR)` の形式） |
+| `seed` | No | 自分のシード番号（デフォルト: 自分のラウンジ名を含むチーム） |
 
 #### `/streak`
 プレイヤーの連勝・連敗を表示。
@@ -346,4 +382,4 @@ MMR 推移グラフ付きの詳細なプレイヤー統計情報を表示。
 
 | パラメータ | 必須 | 説明 |
 |---|---|---|
-| `name` | いいえ | プレイヤー名・Discord ID・MKC ID |
+| `name` | No | プレイヤー名・Discord ID・MKC ID |
