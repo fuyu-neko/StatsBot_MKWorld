@@ -1,0 +1,31 @@
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "戻したいバージョン（例: v1.1.0）"
+        required: true
+        type: string
+
+permissions:
+  packages: write
+
+concurrency:
+  group: production-image
+
+env:
+  IMAGE: ghcr.io/fuyu-neko/statsbot_mkworld
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Point production at the given version
+        env:
+          TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:production" "$IMAGE:$VERSION"
