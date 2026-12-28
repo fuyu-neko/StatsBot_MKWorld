@@ -500,7 +500,9 @@ class Stats(commands.Cog):
         try:
             calced_deltas = None if is_verified else calc_mmr_deltas(table_details)
         except MmrDataError as e:
-            await interaction.response.send_message(str(e))
+            embed.add_field(name="Expected MMR Changes", value=str(e), inline=True)
+            embed.set_image(url=f"{os.getenv('WEBSITE_URL')}/TableImage/{table_id}.png")
+            await interaction.response.send_message(embed=embed)
             return
 
         mmr_message = "```\n"
@@ -1519,7 +1521,7 @@ class Stats(commands.Cog):
         try:
             calced_deltas = calc_mmr_deltas(table_details)
         except MmrDataError as e:
-            await interaction.response.send_message(str(e))
+            await interaction.response.send_message(str(e), ephemeral=True)
             return
 
         mmr_message = "```\n"

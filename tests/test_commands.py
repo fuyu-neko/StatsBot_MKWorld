@@ -151,7 +151,14 @@ def fake_api(monkeypatch):
 
     async def fetch_table(table_id):
         table_id = int(table_id)
-        return None if table_id == 404 else table(table_id, verified=table_id != 200)
+        if table_id == 404:
+            return None
+        result = table(table_id, verified=table_id not in (200, 201))
+        if table_id == 201:
+            # The API omits the MMR fields for players without a placement.
+            for team in result["teams"]:
+                del team["scores"][0]["prevMmr"]
+        return result
 
     api = data_handler.api_lounge
     for prefix in ("fetch_player", "fetch_player_info"):
@@ -306,6 +313,22 @@ def test_unverified_table_shows_expected_changes():
 def test_calc():
     values = fields(run("calc", table_id="200"))
     assert "P00: 5000 --> 5100" in values["Expected MMR Changes"]
+
+
+def test_calc_reports_players_without_mmr():
+    message = run("calc", table_id="201")
+    assert message.content == (
+        "Can't calculate MMR changes. Players without MMR: P00, P10"
+    )
+    assert message.ephemeral
+
+
+def test_unverified_table_is_shown_when_players_have_no_mmr():
+    values = fields(run("table", table_id="201"))
+    assert values["Format"] == "6v6"
+    assert values["Expected MMR Changes"] == (
+        "Can't calculate MMR changes. Players without MMR: P00, P10"
+    )
 
 
 @pytest.mark.parametrize("name", ["table", "calc"])

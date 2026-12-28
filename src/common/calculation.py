@@ -23,7 +23,8 @@ def calc_mmr_deltas(mmr_data: dict) -> dict:
                 missing_player_names.append(player["playerName"])
     if missing_player_names:
         raise MmrDataError(
-            f"Key `prevMmr` not found: {', '.join(missing_player_names)}"
+            "Can't calculate MMR changes. "
+            f"Players without MMR: {', '.join(missing_player_names)}"
         )
 
     n_players = mmr_data["numPlayers"] / mmr_data["numTeams"]
