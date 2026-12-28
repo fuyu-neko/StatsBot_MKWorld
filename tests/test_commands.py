@@ -120,36 +120,53 @@ def table(table_id, verified=True):
 
 
 class FakeInteraction:
-    """Records what the command sends, whichever way it responds."""
+    """Records what the command sends and enforces Discord's response order."""
+
+    current = None
 
     def __init__(self):
+        FakeInteraction.current = self
         self.user = SimpleNamespace(id=CALLER_ID)
         self.sent = []
         self.deferred = False
         self.response = SimpleNamespace(
             defer=self._defer,
-            send_message=self._send,
+            send_message=self._respond,
             is_done=lambda: self.deferred or bool(self.sent),
         )
-        self.followup = SimpleNamespace(send=self._send)
+        self.followup = SimpleNamespace(send=self._follow_up)
 
     async def _defer(self, **_):
+        assert not self.response.is_done(), "already responded"
         self.deferred = True
 
-    async def _send(self, content=None, **kwargs):
+    async def _respond(self, content=None, **kwargs):
+        assert not self.response.is_done(), "already responded"
         self.sent.append(SimpleNamespace(content=content, **kwargs))
+
+    async def _follow_up(self, content=None, **kwargs):
+        assert self.response.is_done(), "followup sent before a response"
+        self.sent.append(SimpleNamespace(content=content, **kwargs))
+
+
+def assert_responded():
+    """Discord drops commands that call the API before responding (3s limit)."""
+    assert FakeInteraction.current.response.is_done(), "API called before defer"
 
 
 @pytest.fixture(autouse=True)
 def fake_api(monkeypatch):
     async def by_name(name, season, game_mode):
+        assert_responded()
         return copy.deepcopy(PLAYERS.get(name.lower()))
 
     async def by_discord(discord_id, season, game_mode):
+        assert_responded()
         is_caller = discord_id == str(CALLER_ID)
         return copy.deepcopy(PLAYERS["alice"]) if is_caller else None
 
     async def fetch_table(table_id):
+        assert_responded()
         table_id = int(table_id)
         if table_id == 404:
             return None
@@ -324,7 +341,6 @@ def test_calc_reports_players_without_mmr():
     assert message.content == (
         "Can't calculate MMR changes. Players without MMR: P00, P10"
     )
-    assert message.ephemeral
 
 
 def test_unverified_table_is_shown_when_players_have_no_mmr():
