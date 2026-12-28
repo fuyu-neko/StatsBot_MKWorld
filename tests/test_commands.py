@@ -1,0 +1,351 @@
+"""Run every command end to end against a fake API and a fake interaction."""
+
+import asyncio
+import copy
+import datetime as dt
+from types import SimpleNamespace
+
+import pytest
+from discord import app_commands
+
+import cogs.stats as stats_module
+from cogs.staff import Staff
+from cogs.stats import Stats
+from common import checks, data_handler
+from common import game_config as cfg
+
+SEASON = 4
+MODE = cfg.DEFAULT_GAME_MODE
+NUM_TEAMS = 2
+CALLER_ID = 123456789012345678
+
+
+def change(change_id, day, delta, new_mmr, score, rank, partner):
+    return {
+        "changeId": change_id,
+        "reason": "Table",
+        "time": f"2026-07-{day:02}T12:00:00Z",
+        "mmrDelta": delta,
+        "newMmr": new_mmr,
+        "score": score,
+        "rank": rank,
+        "numTeams": NUM_TEAMS,
+        "tier": "A",
+        "partnerIds": [partner],
+        "partnerScores": [70],
+    }
+
+
+def player(player_id, name, changes):
+    return {
+        # /player uses "id", /player/details uses "playerId"
+        "id": player_id,
+        "playerId": player_id,
+        "mkcId": 10 + player_id,
+        "name": name,
+        "countryCode": "JP",
+        "isHidden": False,
+        "switchFc": "1111-2222-3333",
+        "mmr": changes[0]["newMmr"],
+        "maxMmr": 5120,
+        "rank": "Bronze",
+        "eventsPlayed": 3,
+        "winRate": 2 / 3,
+        "winLossLastTen": "2-1",
+        "gainLossLastTen": 70,
+        "averageScore": 90.0,
+        "averageLastTen": 90.0,
+        "noSQAverageScore": 90.0,
+        "noSQAverageLastTen": 90.0,
+        "largestGain": 100,
+        "nameHistory": [{"name": name, "changedOn": "2026-07-01T00:00:00Z"}],
+        "mmrChanges": [
+            *changes,
+            {"reason": "Placement", "newMmr": 5000, "time": "2026-07-01T00:00:00Z"},
+        ],
+    }
+
+
+# Newest first, like the API. Tables 101 and 103 are against each other,
+# table 102 is played as partners.
+PLAYERS = {
+    "alice": player(
+        1,
+        "Alice",
+        [
+            change(103, 4, 50, 5070, 100, 1, 9),
+            change(102, 3, -80, 5020, 80, 2, 2),
+            change(101, 2, 100, 5100, 90, 1, 9),
+        ],
+    ),
+    "bob": player(
+        2,
+        "Bob",
+        [
+            change(103, 4, -50, 4770, 60, 2, 9),
+            change(102, 3, -80, 4820, 85, 2, 1),
+            change(101, 2, -100, 4900, 70, 2, 9),
+        ],
+    ),
+}
+
+
+def table(table_id, verified=True):
+    result = {
+        "id": table_id,
+        "format": "6v6",
+        "tier": "A",
+        "numPlayers": 12,
+        "numTeams": 2,
+        "createdOn": "2026-07-04T11:00:00Z",
+        "teams": [
+            {
+                "rank": team + 1,
+                "scores": [
+                    {
+                        "playerName": f"P{team}{i}",
+                        "prevMmr": 5000,
+                        "newMmr": 5100 - 200 * team,
+                        "delta": 100 - 200 * team,
+                    }
+                    for i in range(6)
+                ],
+            }
+            for team in range(2)
+        ],
+    }
+    if verified:
+        result["verifiedOn"] = "2026-07-04T12:00:00Z"
+    return result
+
+
+class FakeInteraction:
+    """Records what the command sends, whichever way it responds."""
+
+    def __init__(self):
+        self.user = SimpleNamespace(id=CALLER_ID)
+        self.sent = []
+        self.deferred = False
+        self.response = SimpleNamespace(
+            defer=self._defer,
+            send_message=self._send,
+            is_done=lambda: self.deferred or bool(self.sent),
+        )
+        self.followup = SimpleNamespace(send=self._send)
+
+    async def _defer(self, **_):
+        self.deferred = True
+
+    async def _send(self, content=None, **kwargs):
+        self.sent.append(SimpleNamespace(content=content, **kwargs))
+
+
+@pytest.fixture(autouse=True)
+def fake_api(monkeypatch):
+    async def by_name(name, season, game_mode):
+        return copy.deepcopy(PLAYERS.get(name.lower()))
+
+    async def by_discord(discord_id, season, game_mode):
+        is_caller = discord_id == str(CALLER_ID)
+        return copy.deepcopy(PLAYERS["alice"]) if is_caller else None
+
+    async def fetch_table(table_id):
+        table_id = int(table_id)
+        return None if table_id == 404 else table(table_id, verified=table_id != 200)
+
+    api = data_handler.api_lounge
+    for prefix in ("fetch_player", "fetch_player_info"):
+        monkeypatch.setattr(api, f"{prefix}_by_name", by_name)
+        monkeypatch.setattr(api, f"{prefix}_by_discord", by_discord)
+    monkeypatch.setattr(api, "fetch_table", fetch_table)
+
+
+def run(command_name, /, cog=Stats, **kwargs):
+    interaction = FakeInteraction()
+    command = getattr(cog, command_name)
+    asyncio.run(command.callback(cog(bot=None), interaction, **kwargs))
+    assert len(interaction.sent) == 1
+    return interaction.sent[0]
+
+
+def fields(message):
+    return {field.name: field.value for field in message.embed.fields}
+
+
+PLAYER_COMMANDS = {
+    "stats": f"S{SEASON} Stats - {cfg.label(MODE)}",
+    "mmr": f"S{SEASON} MMR - {cfg.label(MODE)}",
+    "averagemmr": f"S{SEASON} Average MMR - {cfg.label(MODE)}",
+    "peakmmr": f"S{SEASON} Peak MMR - {cfg.label(MODE)}",
+    "tiers": f"S{SEASON} Tiers - {cfg.label(MODE)}",
+    "fs": f"S{SEASON} Formats - {cfg.label(MODE)}",
+    "scores": f"S{SEASON} Scores | In the Last 3 Matches",
+    "streak": f"S{SEASON} Streaks - {cfg.label(MODE)}",
+    "wd": f"S{SEASON} Weekly Data - {cfg.label(MODE)}",
+    "md": f"S{SEASON} Monthly Data - {cfg.label(MODE)}",
+    "namelog": "Namelog for Alice",
+    "fc": "Friend Code for Alice",
+    "lastmatch": "Table ID: 103",
+}
+
+
+@pytest.mark.parametrize(("name", "title"), PLAYER_COMMANDS.items())
+def test_player_command_defaults_to_the_caller(name, title):
+    assert run(name).embed.title == title
+
+
+@pytest.mark.parametrize("name", [n for n in PLAYER_COMMANDS if n != "lastmatch"])
+def test_unknown_player_is_reported(name):
+    argument = "names" if name == "mmr" else "name"
+    message = run(name, **{argument: "nobody"})
+    assert message.content == "Player 'nobody' not found."
+
+
+def test_stats_values():
+    values = fields(run("stats", name="alice"))
+    assert values["MMR"] == "5070"
+    assert values["Win Rate"] == "66.7%"
+
+
+def test_stats_last_only_uses_recent_matches():
+    values = fields(run("stats", name="alice", last=2))
+    assert values["Events Played"] == "2"
+    assert values["W/L Record"] == "1W-1L（-30）"
+    assert values["Avg. Score"] == "90.0"
+
+
+def test_mmr_for_several_players():
+    values = fields(run("mmr", names="alice, bob, nobody"))
+    assert "5070" in values["Alice"]
+    assert "Not Found" in values["nobody"]
+    assert "4920.00" in values["Average MMR"]
+
+
+def test_streak_values():
+    values = fields(run("streak", name="bob"))
+    assert "3 matches (-230 MMR)" in values["Current Loss Streak"]
+    assert "None" in values["Longest Win Streak"]
+
+
+def test_monthly_counts():
+    values = fields(run("md", name="alice"))
+    assert values == {"Events Played: 3 (+70 MMR)": "2026-07: 3 (+70 MMR)"}
+
+
+@pytest.mark.parametrize(
+    ("timezone", "month"), [("UTC", "2026-06"), ("JST", "2026-07")]
+)
+def test_events_are_grouped_in_the_requested_timezone(monkeypatch, timezone, month):
+    event = change(101, 1, 100, 5100, 90, 1, 9)
+    event["time"] = "2026-06-30T20:00:00Z"
+    monkeypatch.setitem(PLAYERS, "carol", player(3, "Carol", [event]))
+    values = fields(run("md", name="carol", timezone=timezone))
+    assert list(values.values()) == [f"{month}: 1 (+100 MMR)"]
+
+
+def test_daily_only_counts_the_last_14_days(monkeypatch):
+    now = dt.datetime.now(dt.UTC)
+    events = []
+    for change_id, days_ago in ((103, 1), (102, 3), (101, 30)):
+        event = change(change_id, 1, 10, 5000, 90, 1, 9)
+        event["time"] = (now - dt.timedelta(days=days_ago)).isoformat()
+        events.append(event)
+    monkeypatch.setitem(PLAYERS, "carol", player(3, "Carol", events))
+    message = run("dd", name="carol")
+    assert message.embed.title == f"S{SEASON} Daily Data - {cfg.label(MODE)}"
+    values = fields(message)
+    assert list(values) == ["Events Played: 2 (+20 MMR)"]
+    assert len(values["Events Played: 2 (+20 MMR)"].splitlines()) == 2
+
+
+def test_daily_without_recent_matches(monkeypatch):
+    event = change(101, 1, 10, 5000, 90, 1, 9)
+    event["time"] = "2020-01-01T00:00:00Z"
+    monkeypatch.setitem(PLAYERS, "carol", player(3, "Carol", [event]))
+    assert "in the last 14 days" in run("dd", name="carol").content
+
+
+def test_unknown_timezone_is_reported():
+    assert "Unknown timezone 'XYZ'" in run("dd", timezone="XYZ").content
+
+
+@pytest.mark.parametrize(
+    ("name", "plot", "shared"),
+    [("h2h", "create_h2h_plot", 2), ("partner", "create_partner_plot", 1)],
+)
+def test_two_player_commands(monkeypatch, name, plot, shared):
+    captured = {}
+    real_plot = getattr(stats_module, plot)
+
+    def spy(**kwargs):
+        captured.update(kwargs["stats"])
+        return real_plot(**kwargs)
+
+    monkeypatch.setattr(stats_module, plot, spy)
+    message = run(name, name1="alice", name2="bob")
+    assert "Alice" in message.embed.description
+    assert message.file is not None
+    assert captured["shared"] == shared
+
+
+def test_comparing_a_player_to_themselves_is_rejected():
+    assert "themselves" in run("h2h", name1="alice", name2="alice").content
+
+
+def test_verified_table_shows_recorded_changes():
+    values = fields(run("table", table_id="101"))
+    assert "P00: 5000 --> 5100" in values["MMR Changes"]
+
+
+def test_unverified_table_shows_expected_changes():
+    values = fields(run("table", table_id="200"))
+    assert "Unverified" in values["Verified On"]
+    assert "P10: 5000 --> 4900 (-100)" in values["Expected MMR Changes"]
+
+
+def test_calc():
+    values = fields(run("calc", table_id="200"))
+    assert "P00: 5000 --> 5100" in values["Expected MMR Changes"]
+
+
+@pytest.mark.parametrize("name", ["table", "calc"])
+def test_missing_table_is_reported(name):
+    assert run(name, table_id="404").content == "Table not found!"
+
+
+def test_predict_finds_the_callers_team():
+    room = " ".join(f"{i}. p{i} (5000 MMR)" for i in range(1, 12))
+    message = run("predict", text=f"{room} 12. Alice (5000 MMR)")
+    assert message.embed.title == "Predicted MMR Changes for Alice"
+    assert "1st: +220" in message.embed.fields[0].value
+
+
+def test_staff_data():
+    values = fields(run("data", cog=Staff, name="alice"))
+    assert values["MKC ID"].startswith("[11](https://mkcentral.example.test/")
+    assert values["Discord ID"] == "Null"
+
+
+@pytest.mark.parametrize(
+    ("role_ids", "in_guild", "error"),
+    [
+        ([2, 99], True, None),
+        ([99], True, app_commands.MissingAnyRole),
+        ([], True, app_commands.MissingAnyRole),
+        ([2], False, app_commands.NoPrivateMessage),
+    ],
+)
+def test_staff_data_requires_a_mod_role(monkeypatch, role_ids, in_guild, error):
+    class Member(SimpleNamespace):
+        pass
+
+    monkeypatch.setattr(checks.discord, "Member", Member)
+    user_type = Member if in_guild else SimpleNamespace
+    user = user_type(roles=[SimpleNamespace(id=role_id) for role_id in role_ids])
+    (check,) = Staff.data.checks
+
+    if error is None:
+        assert asyncio.run(check(SimpleNamespace(user=user)))
+    else:
+        with pytest.raises(error):
+            asyncio.run(check(SimpleNamespace(user=user)))
