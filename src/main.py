@@ -7,6 +7,7 @@ from discord import app_commands
 from discord.ext import commands
 from dotenv import load_dotenv
 
+from API.get_lounge import LoungeAPIError
 from common import game_config as cfg
 
 load_dotenv()
@@ -51,6 +52,9 @@ async def on_app_command_error(
         msg = "This command cannot be used in private messages."
     elif isinstance(error, app_commands.CheckFailure):
         msg = "You don't meet the requirements to execute this command."
+    elif isinstance(getattr(error, "original", None), LoungeAPIError):
+        logging.warning(f"Lounge API error: {error.original}")
+        msg = "The Lounge API is not responding. Please try again later."
     else:
         cmd_name = interaction.command.name if interaction.command else "?"
         logging.error(
@@ -115,4 +119,5 @@ async def main():
         await bot.start(get_bot_token())
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

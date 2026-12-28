@@ -1815,7 +1815,7 @@ class Stats(commands.Cog):
             for d, b in ordered:
                 ts = int(dt.datetime.combine(d, dt.time(0, 0), tzinfo=tz).timestamp())
                 lines.append(f"<t:{ts}:d> : {b['count']} ({b['delta']:+d} MMR)")
-            field_value = "\n".join(lines) if lines else ""
+            field_values = ["\n".join(lines)]
             empty_msg = (
                 f"{player['name']} has no {game_mode} matches in the last 14 days."
             )
@@ -1837,7 +1837,11 @@ class Stats(commands.Cog):
                 f"{b['count']} ({b['delta']:+d} MMR)"
                 for (monday, sunday), b in ordered
             ]
-            field_value = "```\n" + "\n".join(lines) + "\n```" if lines else ""
+            # A field holds up to 1024 characters, so split long seasons.
+            field_values = [
+                "```\n" + "\n".join(lines[i : i + 20]) + "\n```"
+                for i in range(0, len(lines), 20)
+            ]
             empty_msg = f"{player['name']} has no {game_mode} matches this season."
             title = f"S{season} Weekly Data - {cfg.label(game_mode)}"
         else:  # monthly
@@ -1850,7 +1854,7 @@ class Stats(commands.Cog):
                 b["delta"] += e.get("mmrDelta", 0)
             ordered = sorted(buckets.items())
             lines = [f"{ym}: {b['count']} ({b['delta']:+d} MMR)" for ym, b in ordered]
-            field_value = "\n".join(lines) if lines else ""
+            field_values = ["\n".join(lines)]
             empty_msg = f"{player['name']} has no {game_mode} matches this season."
             title = f"S{season} Monthly Data - {cfg.label(game_mode)}"
 
@@ -1872,11 +1876,14 @@ class Stats(commands.Cog):
             colour=int(f"0x{rank_data['color'][1:]}", 16),
             timestamp=dt.datetime.now(dt.UTC),
         )
-        embed.add_field(
-            name=f"Events Played: {total} ({total_delta:+d} MMR)",
-            value=field_value,
-            inline=False,
-        )
+        for i, field_value in enumerate(field_values):
+            embed.add_field(
+                name=f"Events Played: {total} ({total_delta:+d} MMR)"
+                if i == 0
+                else "\u200b",
+                value=field_value,
+                inline=False,
+            )
         embed.set_footer(text=f"Timezone: {tz_label} · MKCentral Lounge")
         embed.set_thumbnail(url=rank_data["url"])
 

@@ -271,6 +271,21 @@ def test_events_are_grouped_in_the_requested_timezone(monkeypatch, timezone, mon
     assert list(values.values()) == [f"{month}: 1 (+100 MMR)"]
 
 
+def test_weekly_fits_a_long_season_within_discord_limits(monkeypatch):
+    first = dt.datetime(2025, 1, 6, 12, tzinfo=dt.UTC)
+    events = []
+    for week in reversed(range(60)):
+        event = change(week, 1, -1000, 5000, 90, 1, 9)
+        event["time"] = (first + dt.timedelta(weeks=week)).isoformat()
+        events.append(event)
+    monkeypatch.setitem(PLAYERS, "carol", player(3, "Carol", events))
+    embed = run("wd", name="carol").embed
+    assert all(len(field.value) <= 1024 for field in embed.fields)
+    assert len(embed) <= 6000
+    text = "\n".join(field.value for field in embed.fields)
+    assert text.count("(-1000 MMR)") == 60
+
+
 def test_daily_only_counts_the_last_14_days(monkeypatch):
     now = dt.datetime.now(dt.UTC)
     events = []
