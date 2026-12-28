@@ -50,9 +50,7 @@ class Matches(commands.Cog):
             if mode_player is None:
                 continue
             player_name_for_error = mode_player["name"]
-            for event in mode_player["mmrChanges"]:
-                if event["reason"] != "Table":
-                    continue
+            for event in data_handler.get_table_events(mode_player):
                 details = await api.fetch_table(table_id=event["changeId"])
                 if details is None or "verifiedOn" not in details:
                     continue

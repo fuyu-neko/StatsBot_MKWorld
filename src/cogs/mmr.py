@@ -150,9 +150,7 @@ class MMR(commands.Cog):
             )
             return
 
-        table_events = [
-            e for e in player.get("mmrChanges", []) if e.get("reason") == "Table"
-        ]
+        table_events = data_handler.get_table_events(player)
         if not table_events:
             await interaction.followup.send(
                 "You have to play at least 1 match to check your mmr.",
@@ -169,7 +167,7 @@ class MMR(commands.Cog):
             mmr_sum = 0
             for e in table_events:
                 mmr_sum += e.get("newMmr", 0)
-            avg_mmr = mmr_sum / player.get("eventsPlayed")
+            avg_mmr = mmr_sum / len(table_events)
             rank_name = constants.get_rank(avg_mmr, season, game_mode)
             show_mmr = f"{avg_mmr:.1f}"
         elif type == "peak":

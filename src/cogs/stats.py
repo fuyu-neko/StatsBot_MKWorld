@@ -63,9 +63,7 @@ class Stats(commands.Cog):
         BLANK = ("​", "​")
 
         if last is not None and last > 0:
-            table_events = [e for e in mmr_changes if e.get("reason") == "Table"][
-                -last:
-            ]
+            table_events = data_handler.get_table_events(player)[:last][::-1]
             if not table_events:
                 await interaction.followup.send(
                     f"No matches found in the last {last}.",
@@ -192,9 +190,7 @@ class Stats(commands.Cog):
             )
             return
 
-        table_events = [
-            e for e in player.get("mmrChanges", []) if e.get("reason") == "Table"
-        ]
+        table_events = data_handler.get_table_events(player)
         if not table_events:
             await interaction.followup.send(
                 f"{player['name']} has no {game_mode} matches in S{season}.",

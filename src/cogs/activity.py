@@ -166,9 +166,7 @@ class Activity(commands.Cog):
             )
             return
 
-        table_events = [
-            e for e in player.get("mmrChanges", []) if e.get("reason") == "Table"
-        ]
+        table_events = data_handler.get_table_events(player)
 
         if period == "daily":
             cutoff_date = dt.datetime.now(tz).date() - dt.timedelta(days=14)

@@ -89,9 +89,7 @@ class Breakdown(commands.Cog):
             )
             return
 
-        table_events = [
-            e for e in player.get("mmrChanges", []) if e.get("reason") == "Table"
-        ]
+        table_events = data_handler.get_table_events(player)
         if not table_events:
             await interaction.followup.send(
                 "You have to play at least 1 match to check your tier stats.",
@@ -244,9 +242,7 @@ class Breakdown(commands.Cog):
             )
             return
 
-        table_events = [
-            e for e in player.get("mmrChanges", []) if e.get("reason") == "Table"
-        ]
+        table_events = data_handler.get_table_events(player)
         if not table_events:
             await interaction.followup.send(
                 "You have to play at least 1 match to check your format stats.",
@@ -412,9 +408,7 @@ class Breakdown(commands.Cog):
             )
             return
 
-        table_events = [
-            e for e in player.get("mmrChanges", []) if e.get("reason") == "Table"
-        ]
+        table_events = data_handler.get_table_events(player)
         # API returns most recent first; reverse so x-axis is oldest -> newest
         table_events.reverse()
 
