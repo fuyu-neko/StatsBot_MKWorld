@@ -1,0 +1,17 @@
+# Secrets must never be baked into an image; pass .env at run time instead.
+**/.env
+**/.env.*
+!**/.env.example
+
+.git/
+.github/
+.devcontainer/
+.venv/
+.ruff_cache/
+.pytest_cache/
+**/__pycache__/
+**/*.py[cod]
+.DS_Store
+docs/
+tests/
+docker-compose.yml
