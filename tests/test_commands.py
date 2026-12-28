@@ -8,7 +8,13 @@ from types import SimpleNamespace
 import pytest
 from discord import app_commands
 
-import cogs.stats as stats_module
+from cogs import compare
+from cogs.activity import Activity
+from cogs.breakdown import Breakdown
+from cogs.compare import Compare
+from cogs.matches import Matches
+from cogs.mmr import MMR
+from cogs.profile import Profile
 from cogs.staff import Staff
 from cogs.stats import Stats
 from common import checks, data_handler
@@ -188,8 +194,12 @@ def fake_api(monkeypatch):
     monkeypatch.setattr(api, "fetch_table", fetch_table)
 
 
-def run(command_name, /, cog=Stats, **kwargs):
+COGS = (Activity, Breakdown, Compare, Matches, MMR, Profile, Staff, Stats)
+
+
+def run(command_name, /, **kwargs):
     interaction = FakeInteraction()
+    cog = next(cog for cog in COGS if hasattr(cog, command_name))
     command = getattr(cog, command_name)
     asyncio.run(command.callback(cog(bot=None), interaction, **kwargs))
     assert len(interaction.sent) == 1
@@ -318,13 +328,13 @@ def test_unknown_timezone_is_reported():
 )
 def test_two_player_commands(monkeypatch, name, plot, shared):
     captured = {}
-    real_plot = getattr(stats_module, plot)
+    real_plot = getattr(compare, plot)
 
     def spy(**kwargs):
         captured.update(kwargs["stats"])
         return real_plot(**kwargs)
 
-    monkeypatch.setattr(stats_module, plot, spy)
+    monkeypatch.setattr(compare, plot, spy)
     message = run(name, name1="alice", name2="bob")
     assert "Alice" in message.embed.description
     assert message.file is not None
@@ -386,7 +396,7 @@ def test_predict_finds_the_callers_team():
 
 
 def test_staff_data():
-    values = fields(run("data", cog=Staff, name="alice"))
+    values = fields(run("data", name="alice"))
     assert values["MKC ID"].startswith("[11](https://mkcentral.example.test/")
     assert values["Discord ID"] == "Null"
 
