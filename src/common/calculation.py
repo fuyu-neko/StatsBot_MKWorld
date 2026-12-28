@@ -11,7 +11,21 @@ n_players_dict = {
 }
 
 
+class MmrDataError(ValueError):
+    pass
+
+
 def calc_mmr_deltas(mmr_data: dict) -> dict:
+    missing_player_names = []
+    for team in mmr_data["teams"]:
+        for player in team["scores"]:
+            if "prevMmr" not in player:
+                missing_player_names.append(player["playerName"])
+    if missing_player_names:
+        raise MmrDataError(
+            "Can't calculate MMR changes. "
+            f"Players without MMR: {', '.join(missing_player_names)}"
+        )
 
     n_players = mmr_data["numPlayers"] / mmr_data["numTeams"]
     n_teams = mmr_data["numTeams"]
