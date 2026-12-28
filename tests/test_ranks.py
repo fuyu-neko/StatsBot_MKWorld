@@ -15,6 +15,14 @@ from common.ranks import UNKNOWN_RANK, get_rank_info, rank_index
         (15499, 3, "24p", "Master"),
         (15500, 3, "24p", "Grandmaster"),
         (15000, 3, "12p", "Grandmaster"),
+        (9999, 4, "12p", "Platinum"),
+        (10000, 4, "12p", "Sapphire"),
+        (11500, 4, "12p", "Ruby"),
+        (13000, 4, "12p", "Diamond"),
+        (14500, 4, "12p", "Master"),
+        (15499, 4, "12p", "Master"),
+        (15500, 4, "12p", "Grandmaster"),
+        (15500, 4, "24p", "Grandmaster"),
         (13500, 1, "12p", "Grandmaster"),
         (13500, 2, "12p", "Master"),
         (-50, 3, "24p", "Iron"),
@@ -27,7 +35,7 @@ def test_mkworld_rank(mmr, season, mode, expected):
 
 @pytest.mark.parametrize("mode", ["12p", "24p"])
 def test_mkworld_future_season_uses_latest_thresholds(mode):
-    latest = constants_mkworld.get_mmr_definition(3, mode)
+    latest = constants_mkworld.get_mmr_definition(4, mode)
     assert constants_mkworld.get_mmr_definition(99, mode) == latest
 
 
