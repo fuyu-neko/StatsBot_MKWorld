@@ -63,13 +63,13 @@ class Compare(commands.Cog):
 
         c1 = {
             e["changeId"]: e
-            for e in p1.get("mmrChanges", [])
-            if e.get("reason") == "Table" and "changeId" in e
+            for e in data_handler.get_table_events(p1)
+            if "changeId" in e
         }
         c2 = {
             e["changeId"]: e
-            for e in p2.get("mmrChanges", [])
-            if e.get("reason") == "Table" and "changeId" in e
+            for e in data_handler.get_table_events(p2)
+            if "changeId" in e
         }
         shared_ids = sorted(
             set(c1) & set(c2), key=lambda k: c1[k]["time"], reverse=True
@@ -247,13 +247,13 @@ class Compare(commands.Cog):
 
         c1 = {
             e["changeId"]: e
-            for e in p1.get("mmrChanges", [])
-            if e.get("reason") == "Table" and "changeId" in e
+            for e in data_handler.get_table_events(p1)
+            if "changeId" in e
         }
         c2 = {
             e["changeId"]: e
-            for e in p2.get("mmrChanges", [])
-            if e.get("reason") == "Table" and "changeId" in e
+            for e in data_handler.get_table_events(p2)
+            if "changeId" in e
         }
         shared = set(c1) & set(c2)
 

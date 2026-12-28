@@ -41,3 +41,18 @@ async def fetch_player_info(search_value: str | int, season: int, game_mode: str
 
     # 文字列の場合
     return await api_lounge.fetch_player_info_by_name(search_value, season, game_mode)
+
+
+def get_table_events(player: dict) -> list[dict]:
+    """Return a player's matches, newest first, without deleted ones.
+
+    Deleting a table keeps its "Table" entry in the history and adds a
+    "TableDelete" entry with the same changeId.
+    """
+    changes = player.get("mmrChanges", [])
+    deleted = {e.get("changeId") for e in changes if e.get("reason") == "TableDelete"}
+    return [
+        e
+        for e in changes
+        if e.get("reason") == "Table" and e.get("changeId") not in deleted
+    ]

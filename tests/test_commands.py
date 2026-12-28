@@ -424,3 +424,69 @@ def test_staff_data_requires_a_mod_role(monkeypatch, role_ids, in_guild, error):
     else:
         with pytest.raises(error):
             asyncio.run(check(SimpleNamespace(user=user)))
+
+
+@pytest.fixture
+def deleted_match(monkeypatch):
+    """Give both players a newest match that was deleted afterwards."""
+
+    def with_deleted(original, partner):
+        changed = copy.deepcopy(original)
+        deleted = change(104, 5, 900, 5970, 180, 1, partner)
+        reverted = {
+            "changeId": 104,
+            "reason": "TableDelete",
+            "time": "2026-07-05T13:00:00Z",
+            "mmrDelta": -900,
+            "newMmr": original["mmr"],
+        }
+        changed["mmrChanges"] = [reverted, deleted, *changed["mmrChanges"]]
+        return changed
+
+    def use(partners=False):
+        monkeypatch.setitem(
+            PLAYERS, "alice", with_deleted(PLAYERS["alice"], 2 if partners else 9)
+        )
+        monkeypatch.setitem(
+            PLAYERS, "bob", with_deleted(PLAYERS["bob"], 1 if partners else 9)
+        )
+
+    return use
+
+
+def content(message):
+    """Everything the user sees, including figures drawn in the plot."""
+    embed = message.embed.to_dict()
+    embed.pop("timestamp", None)
+    file = getattr(message, "file", None)
+    return embed, file and file.fp.read()
+
+
+@pytest.mark.parametrize(
+    ("command", "kwargs"),
+    [
+        ("stats", {"last": 10}),
+        ("streak", {}),
+        ("tiers", {}),
+        ("fs", {}),
+        ("scores", {}),
+        ("wd", {}),
+        ("md", {}),
+        ("averagemmr", {}),
+        ("h2h", {"name2": "bob"}),
+        ("partner", {"name2": "bob"}),
+    ],
+)
+def test_deleted_matches_are_ignored(deleted_match, command, kwargs):
+    name = "name1" if "name2" in kwargs else "name"
+    kwargs = {name: "alice", **kwargs}
+    expected = content(run(command, **kwargs))
+    deleted_match(partners=command == "partner")
+    assert content(run(command, **kwargs)) == expected
+
+
+def test_lastmatch_skips_deleted_matches(deleted_match):
+    expected = run("lastmatch", name="alice").embed.url
+    deleted_match()
+    assert run("lastmatch", name="alice").embed.url == expected
+    assert expected.endswith("/103")
