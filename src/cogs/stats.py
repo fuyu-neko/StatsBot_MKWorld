@@ -13,7 +13,7 @@ import API.get_lounge as api
 import common.constants as constants
 import common.data_handler as data_handler
 from common import game_config as cfg
-from common.calculation import calc_mmr_deltas
+from common.calculation import calc_mmr_deltas, MmrDataError
 from common.command_options import game_mode_option, reject_unsupported_season
 from common.plotting import (
     create_formats_plot,
@@ -497,7 +497,11 @@ class Stats(commands.Cog):
                 value="Unverified — MMR changes shown are expected values and may differ from the final result.",  # noqa: E501
                 inline=False,
             )
-        calced_deltas = None if is_verified else calc_mmr_deltas(table_details)
+        try:
+            calced_deltas = None if is_verified else calc_mmr_deltas(table_details)
+        except MmrDataError as e:
+            await interaction.response.send_message(str(e))
+            return
 
         mmr_message = "```\n"
         names = []
@@ -1512,7 +1516,11 @@ class Stats(commands.Cog):
             await interaction.response.send_message("Table not found!", ephemeral=True)
             return
 
-        calced_deltas = calc_mmr_deltas(table_details)
+        try:
+            calced_deltas = calc_mmr_deltas(table_details)
+        except MmrDataError as e:
+            await interaction.response.send_message(str(e))
+            return
 
         mmr_message = "```\n"
         names = []
