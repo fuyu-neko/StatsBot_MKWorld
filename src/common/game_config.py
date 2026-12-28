@@ -39,6 +39,7 @@ SITE_SEGMENT: str = _SETTINGS[GAME]["site_segment"]
 GAME_MODES: tuple[str, ...] = _SETTINGS[GAME]["game_modes"]
 DEFAULT_GAME_MODE: str = GAME_MODES[0]
 HAS_GAME_MODE_CHOICE: bool = len(GAME_MODES) > 1
+MAX_PLAYERS: int = 24 if "24p" in GAME_MODES else 12
 
 SITE_URL: str = os.getenv("WEBSITE_URL", "https://lounge.mkcentral.com").rstrip("/")
 

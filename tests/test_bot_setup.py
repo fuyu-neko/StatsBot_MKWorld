@@ -7,6 +7,7 @@ import pytest
 from discord.ext import commands
 
 from common import game_config as cfg
+from main import cogs
 
 STATS_COMMANDS = {
     "averagemmr", "calc", "dd", "fc", "fs", "h2h", "lastmatch", "md", "mmr",
@@ -20,7 +21,7 @@ def payloads() -> dict[str, dict]:
     async def load():
         bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
         async with bot:
-            for extension in ("cogs.stats", "cogs.staff"):
+            for extension in cogs:
                 await bot.load_extension(extension)
             return {c.name: c.to_dict(bot.tree) for c in bot.tree.get_commands()}
 

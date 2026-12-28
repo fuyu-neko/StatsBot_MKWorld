@@ -19,7 +19,16 @@ else:
 logging.getLogger("discord").setLevel(logging.INFO)
 logging.getLogger("matplotlib").setLevel(logging.INFO)
 
-cogs = ["cogs.stats", "cogs.staff"]
+cogs = [
+    "cogs.activity",
+    "cogs.breakdown",
+    "cogs.compare",
+    "cogs.matches",
+    "cogs.mmr",
+    "cogs.profile",
+    "cogs.staff",
+    "cogs.stats",
+]
 
 
 class StatsBot(commands.AutoShardedBot):
