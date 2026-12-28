@@ -94,11 +94,29 @@ Mods_Role_ID=your_mod_role_id
 | `Mods_Role_ID` | Discord role ID for staff permissions |
 
 
+### Docker
+
+The image does not contain `.env`; it is passed in when the container starts.
+
+```bash
+# Docker Compose (run again after editing .env or updating the code)
+docker compose up -d --build
+
+# Without Compose
+docker build -t statsbot .
+docker rm -f statsbot 2>/dev/null
+docker run -d --name statsbot --restart unless-stopped \
+  --mount type=bind,src="$PWD/.env",dst=/app/.env,readonly statsbot
+```
+
+Prefer the mount over `docker run --env-file`, which keeps the quotes around values and breaks the token.
+
 ### Development
 
 ```bash
 # Run linter
-uv run ruff check src/
+uv run ruff check .
+uv run ruff format --check .
 
 # Run tests
 uv run pytest
@@ -207,11 +225,29 @@ Mods_Role_ID=your_mod_role_id
 | `Mods_Role_ID` | スタッフ権限用の Discord ロール ID |
 
 
+### Docker
+
+イメージに `.env` は含まれず、コンテナの起動時に渡します。
+
+```bash
+# Docker Compose を使う場合（.env の編集後やコードの更新後も同じコマンド）
+docker compose up -d --build
+
+# Compose を使わない場合
+docker build -t statsbot .
+docker rm -f statsbot 2>/dev/null
+docker run -d --name statsbot --restart unless-stopped \
+  --mount type=bind,src="$PWD/.env",dst=/app/.env,readonly statsbot
+```
+
+`docker run --env-file` は値を囲む引用符も残してしまい、トークンが正しく読めないため、上記のマウントを使ってください。
+
 ### 開発
 
 ```bash
 # リンターの実行
-uv run ruff check src/
+uv run ruff check .
+uv run ruff format --check .
 
 # テストの実行
 uv run pytest

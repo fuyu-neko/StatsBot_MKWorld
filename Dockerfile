@@ -10,4 +10,4 @@ ENV UV_LINK_MODE=copy
 
 RUN uv sync --no-dev
 
-CMD [ "uv", "run", "src/main.py"]
+CMD [ "uv", "run", "--no-sync", "src/main.py"]

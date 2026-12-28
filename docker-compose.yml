@@ -1,0 +1,6 @@
+services:
+  bot:
+    build: .
+    # Read when the container starts; .env is never copied into the image.
+    env_file: .env
+    restart: unless-stopped
