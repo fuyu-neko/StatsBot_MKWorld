@@ -1,0 +1,214 @@
+"""The card style of /stats: its numbers, its drawing and its fallbacks."""
+
+import asyncio
+import copy
+import logging
+from io import BytesIO
+
+import pytest
+from PIL import Image
+
+import cogs.stats
+from common import constants
+from common import game_config as cfg
+from common.ranks import RANK_ORDER
+from common.stats_card import layout, remote
+from common.stats_card.canvas import load_flag
+from common.stats_card.data import build_card_data
+from test_commands import MODE, PLAYERS, SEASON, change, fake_api, fields, player, run  # noqa: F401
+
+
+@pytest.fixture(autouse=True)
+def fake_remote(monkeypatch):
+    """No network: emblems are red squares and the season has 2000 players."""
+    buffer = BytesIO()
+    Image.new("RGBA", (600, 600), "red").save(buffer, format="PNG")
+    calls = []
+
+    async def download(url):
+        calls.append(url)
+        return buffer.getvalue()
+
+    async def season_stats(season, game_mode):
+        calls.append("total")
+        return {"totalPlayers": 2000}
+
+    monkeypatch.setattr(remote, "_cache", {})
+    monkeypatch.setattr(remote, "_download", download)
+    monkeypatch.setattr(remote.get_lounge, "fetch_season_stats", season_stats)
+    return calls
+
+
+def alice(**changes):
+    return {**copy.deepcopy(PLAYERS["alice"]), **changes}
+
+
+def card(source=None, last=None):
+    return build_card_data(source or alice(), SEASON, MODE, last)
+
+
+def image_of(message):
+    return Image.open(message.file.fp)
+
+
+def test_card_is_one_image_with_a_profile_link():
+    message = run("stats", name="alice", style="card")
+    assert not hasattr(message, "embed")
+    assert image_of(message).size == (2400, 1350)
+    assert "Alice" in message.file.description
+    assert [b.url for b in message.view.children] == [cfg.player_url(1, MODE)]
+
+
+@pytest.mark.parametrize("style", [{}, {"style": "classic"}])
+def test_classic_is_the_default(style):
+    assert fields(run("stats", name="alice", **style))["MMR"] == "5070"
+
+
+def test_classic_is_sent_when_the_card_fails(monkeypatch, caplog):
+    async def fail(*_):
+        raise RuntimeError("broken")
+
+    monkeypatch.setattr(cogs.stats, "create_stats_card", fail)
+    message = run("stats", name="alice", style="card")
+    assert fields(message)["MMR"] == "5070"
+    assert "broken" in caplog.text
+
+
+def test_classic_is_sent_when_every_match_was_deleted(monkeypatch, caplog):
+    event = change(101, 2, 100, 5100, 90, 1, 9)
+    deleted = {"changeId": 101, "reason": "TableDelete", "newMmr": 5000}
+    monkeypatch.setitem(PLAYERS, "carol", player(3, "Carol", [deleted, event]))
+    assert run("stats", name="carol", style="card").embed
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
+def test_card_is_drawn_without_the_optional_downloads(monkeypatch):
+    async def fail(*_):
+        raise TimeoutError
+
+    monkeypatch.setattr(remote, "_download", fail)
+    monkeypatch.setattr(remote.get_lounge, "fetch_season_stats", fail)
+    assert image_of(run("stats", name="alice", style="card")).size == (2400, 1350)
+
+
+def test_season_values():
+    data = card()
+    assert (data.events, data.wins, data.losses, data.ties) == (3, 2, 1, 0)
+    assert data.history == [5000, 5100, 5020, 5070]
+    assert (data.net, data.peak) == (70, 5120)
+    assert (data.top_score, data.first_places) == (100, 2)
+    assert data.recent == [100, -80, 50]
+    assert (data.largest_gain, data.largest_loss) == (100, -80)
+    assert data.streak == "1 win"
+    assert data.period == "This season"
+    assert [(row.label, row.events, row.mmr_delta) for row in data.tiers] == [
+        ("A", 3, 70)
+    ]
+
+
+def test_last_limits_every_value():
+    data = card(last=2)
+    assert (data.events, data.wins, data.losses) == (2, 1, 1)
+    assert data.history == [5100, 5020, 5070]
+    assert (data.net, data.peak) == (-30, 5070)
+    assert data.average == 90
+    assert data.largest_gain == 50
+    assert data.period == "Last 2 matches"
+
+
+def test_deleted_matches_are_not_counted():
+    source = alice()
+    deleted = {"changeId": 103, "reason": "TableDelete", "newMmr": 5020}
+    source["mmrChanges"].insert(0, deleted)
+    data = card(source)
+    assert data.events == 2
+    assert data.recent == [100, -80]
+    assert data.streak == "1 loss"
+
+
+@pytest.mark.parametrize(
+    ("deltas", "streak"),
+    [([5, 5, -5], "2 wins"), ([-5, -5, -5], "3 losses"), ([0, 5], "None")],
+)
+def test_streak(deltas, streak):
+    events = [change(i, 1, delta, 5000, 90, 1, 9) for i, delta in enumerate(deltas)]
+    assert card(player(3, "Carol", events)).streak == streak
+
+
+def test_only_the_most_played_tiers_are_listed():
+    events = []
+    for size, tier in enumerate(["S", "A", "B", "C", "D"], start=1):
+        for _ in range(size):
+            event = change(len(events), 1, 5, 5000, 90, 1, 9)
+            events.append({**event, "tier": tier})
+    rows = card(player(3, "Carol", events)).tiers
+    assert [row.label for row in rows] == ["D", "C", "B", "A"]
+
+
+def test_progress_to_the_next_rank():
+    bounds = constants.get_mmr_definition(SEASON, MODE)
+    middle = (bounds[1] + bounds[2]) // 2
+    data = card(alice(mmr=middle))
+    assert (data.band, data.next_rank) == ("Bronze", "Silver")
+    assert data.to_next == bounds[2] - middle
+    assert data.progress == pytest.approx(0.5)
+
+
+def test_highest_rank_has_no_next_rank():
+    bound = constants.get_mmr_definition(SEASON, MODE)[-1]
+    data = card(alice(mmr=bound, rank="Grandmaster"))
+    assert (data.next_rank, data.progress) == (None, 1)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"name": "A very long name that never fits", "rank": "Grandmaster"},
+        {"name": "とても長い名前", "countryCode": None},
+        {"countryCode": "ZZ", "rank": "Sapphire 2"},
+        {"rank": "Placement", "maxMmr": None, "largestGain": None},
+        {"mmr": 0, "overallRank": 1500, "partnerAverage": 80.5},
+        {"mmr": 20000, "rank": "Grandmaster", "winRate": 1},
+    ],
+)
+@pytest.mark.parametrize("last", [None, 1])
+def test_unusual_players_can_be_drawn(changes, last):
+    data = card(alice(**changes), last)
+    assert layout.render(data, 2000).size == (2400, 1350)
+
+
+def test_every_rank_has_a_color():
+    assert list(layout.RANK_COLORS) == RANK_ORDER
+
+
+def test_flags():
+    assert load_flag("JP").size == load_flag("us").size
+    assert load_flag("ZZ") is None
+    assert load_flag(None) is None
+
+
+def test_downloads_are_cached(fake_remote):
+    for _ in range(2):
+        run("stats", name="alice", style="card")
+    ranks = ("Bronze", card().next_rank)
+    urls = [constants.RANK_DATA[rank]["url"] for rank in ranks]
+    assert sorted(fake_remote) == sorted(["total", *urls])
+
+
+def test_a_failed_download_is_not_retried_at_once(monkeypatch):
+    calls = []
+
+    async def fail(url):
+        calls.append(url)
+        raise TimeoutError
+
+    monkeypatch.setattr(remote, "_download", fail)
+    for _ in range(2):
+        assert asyncio.run(remote.fetch_rank_emblem("Gold")) is None
+    assert len(calls) == 1
+
+
+def test_unranked_players_have_no_emblem(fake_remote):
+    assert asyncio.run(remote.fetch_rank_emblem("Placement")) is None
+    assert asyncio.run(remote.fetch_rank_emblem(None)) is None
+    assert fake_remote == []

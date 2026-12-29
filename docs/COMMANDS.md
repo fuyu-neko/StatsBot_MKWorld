@@ -30,6 +30,7 @@ Show detailed player statistics with an MMR history chart.
 | `season` | No | Season number (default: current season) |
 | `game_mode` | No | `24p` or `12p` (default: `24p`). MKWorld only — not shown when `GAME=mk8dx` |
 | `last` | No | Only show stats for the last N matches (default: the whole season) |
+| `style` | No | `Classic`, or `Card` to get a single image (default: `Classic`) |
 
 #### `/lastmatch`
 Show a player's most recent verified match.
@@ -221,6 +222,7 @@ MMR 推移グラフ付きの詳細なプレイヤー統計情報を表示。
 | `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
 | `game_mode` | No | `24p` または `12p`（デフォルト: `24p`）。MKWorld 専用で、`GAME=mk8dx` では表示されません |
 | `last` | No | 直近 N 試合のみで統計を集計（デフォルト: シーズン全体） |
+| `style` | No | `Classic`、または1枚の画像にまとめる `Card`（デフォルト: `Classic`） |
 
 #### `/lastmatch`
 プレイヤーの直近のアップデート済み試合を表示。
