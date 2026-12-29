@@ -10,12 +10,15 @@ from discord.ext import commands
 import common.constants as constants
 import common.data_handler as data_handler
 from common import game_config as cfg
-from common.command_options import game_mode_option, reject_unsupported_season
+from common.command_options import (
+    CARD,
+    CLASSIC,
+    game_mode_option,
+    reject_unsupported_season,
+    style_option,
+)
 from common.plotting import create_plot, create_streak_plot
 from common.stats_card import create_stats_card
-
-CLASSIC = "classic"
-CARD = "card"
 
 
 async def _build_card_message(player, season, game_mode, last) -> dict | None:
@@ -47,14 +50,8 @@ class Stats(commands.Cog):
         name="Lounge name, discord ids, mkc ids (optional)",
         season="Season number (default: current season)",
         last="Only show stats for the last N matches",
-        style="Classic, or Card to get a single image (default: Classic)",
     )
-    @app_commands.choices(
-        style=[
-            app_commands.Choice(name="Classic", value=CLASSIC),
-            app_commands.Choice(name="Card", value=CARD),
-        ]
-    )
+    @style_option
     @game_mode_option
     async def stats(
         self,
