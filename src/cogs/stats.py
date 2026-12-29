@@ -1,4 +1,5 @@
 import datetime as dt
+import logging
 import os
 from datetime import datetime
 
@@ -11,6 +12,28 @@ import common.data_handler as data_handler
 from common import game_config as cfg
 from common.command_options import game_mode_option, reject_unsupported_season
 from common.plotting import create_plot, create_streak_plot
+from common.stats_card import create_stats_card
+
+CLASSIC = "classic"
+CARD = "card"
+
+
+async def _build_card_message(player, season, game_mode, last) -> dict | None:
+    """Arguments for sending the card, or None if it could not be drawn."""
+    try:
+        image = await create_stats_card(player, season, game_mode, last)
+    except Exception:
+        logging.exception(f"Could not draw the stats card for {player['name']}")
+        return None
+    view = discord.ui.View()
+    url = cfg.player_url(player["playerId"], game_mode)
+    view.add_item(discord.ui.Button(label="Lounge profile", url=url))
+    description = (
+        f"S{season} {cfg.label(game_mode)} stats for {player['name']}: "
+        f"{player['mmr']} MMR, {player['rank']}"
+    )
+    file = discord.File(image, filename="stats_card.png", description=description)
+    return {"file": file, "view": view}
 
 
 class Stats(commands.Cog):
@@ -24,6 +47,13 @@ class Stats(commands.Cog):
         name="Lounge name, discord ids, mkc ids (optional)",
         season="Season number (default: current season)",
         last="Only show stats for the last N matches",
+        style="Classic, or Card to get a single image (default: Classic)",
+    )
+    @app_commands.choices(
+        style=[
+            app_commands.Choice(name="Classic", value=CLASSIC),
+            app_commands.Choice(name="Card", value=CARD),
+        ]
     )
     @game_mode_option
     async def stats(
@@ -33,6 +63,7 @@ class Stats(commands.Cog):
         season: int | None = int(os.getenv("CURRENT_SEASON")),
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
         last: int | None = None,
+        style: str = CLASSIC,
     ):
         if await reject_unsupported_season(interaction, season):
             return
@@ -57,6 +88,13 @@ class Stats(commands.Cog):
                 ephemeral=True,
             )
             return
+
+        # Fall back to the classic style if there is nothing to draw or it fails
+        if style == CARD and data_handler.get_table_events(player):
+            message = await _build_card_message(player, season, game_mode, last)
+            if message:
+                await interaction.followup.send(**message)
+                return
 
         rank_data = constants.get_rank_info(player["rank"])
         mmr_changes = list(reversed(player["mmrChanges"]))

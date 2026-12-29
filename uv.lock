@@ -1079,6 +1079,7 @@ dependencies = [
     { name = "discord-py" },
     { name = "matplotlib" },
     { name = "numpy" },
+    { name = "pillow" },
     { name = "python-dotenv" },
     { name = "tzdata" },
 ]
@@ -1096,6 +1097,7 @@ requires-dist = [
     { name = "discord-py", specifier = ">=2.6.4" },
     { name = "matplotlib", specifier = ">=3.10.8" },
     { name = "numpy", specifier = ">=2.4.2" },
+    { name = "pillow", specifier = ">=12.0.0" },
     { name = "python-dotenv", specifier = ">=1.0.0" },
     { name = "tzdata", specifier = ">=2026.2" },
 ]

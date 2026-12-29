@@ -86,5 +86,9 @@ async def fetch_player_info_by_fc(fc: str, season: int, game_mode: str):
     return await _get_for_game("player/details", season, game_mode, fc=fc)
 
 
+async def fetch_season_stats(season: int, game_mode: str):
+    return await _get_for_game("player/stats", season, game_mode)
+
+
 async def fetch_table(table_id: int):
     return await _get("table", tableId=table_id)
