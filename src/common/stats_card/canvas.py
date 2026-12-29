@@ -8,6 +8,8 @@ from pathlib import Path
 import matplotlib
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
+from common.ranks import RANK_ORDER
+
 ASSETS = Path(__file__).parent / "assets"
 # Pillow does not smooth the edges of shapes, so they are drawn on a larger mask
 # and scaled down. Coordinates are in layout units; SCALE is pixels per unit.
@@ -43,6 +45,15 @@ def _font(size: float, weight: int, fallback: bool) -> ImageFont.FreeTypeFont:
 @cache
 def load_icon(name: str) -> Image.Image:
     return Image.open(ASSETS / f"icon_{name}.png").convert("RGBA")
+
+
+@cache
+def load_emblem(rank: str | None) -> Image.Image | None:
+    """The emblem of a rank such as "Gold" or "Gold 1", if it has one."""
+    name = rank.split()[0] if rank else None
+    if name not in RANK_ORDER:
+        return None
+    return Image.open(ASSETS / f"rank_{name.lower()}.png").convert("RGBA")
 
 
 @cache

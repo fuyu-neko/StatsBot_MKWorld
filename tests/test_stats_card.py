@@ -3,7 +3,6 @@
 import asyncio
 import copy
 import logging
-from io import BytesIO
 
 import pytest
 from PIL import Image
@@ -11,30 +10,23 @@ from PIL import Image
 import cogs.stats
 from common import constants
 from common import game_config as cfg
-from common.ranks import RANK_ORDER
+from common.ranks import RANK_DATA, RANK_ORDER
 from common.stats_card import layout, remote
-from common.stats_card.canvas import load_flag
+from common.stats_card.canvas import load_emblem, load_flag
 from common.stats_card.data import build_card_data
 from test_commands import MODE, PLAYERS, SEASON, change, fake_api, fields, player, run  # noqa: F401
 
 
 @pytest.fixture(autouse=True)
 def fake_remote(monkeypatch):
-    """No network: emblems are red squares and the season has 2000 players."""
-    buffer = BytesIO()
-    Image.new("RGBA", (600, 600), "red").save(buffer, format="PNG")
+    """No network: every season has 2000 players."""
     calls = []
 
-    async def download(url):
-        calls.append(url)
-        return buffer.getvalue()
-
     async def season_stats(season, game_mode):
-        calls.append("total")
+        calls.append((season, game_mode))
         return {"totalPlayers": 2000}
 
     monkeypatch.setattr(remote, "_cache", {})
-    monkeypatch.setattr(remote, "_download", download)
     monkeypatch.setattr(remote.get_lounge, "fetch_season_stats", season_stats)
     return calls
 
@@ -82,11 +74,10 @@ def test_classic_is_sent_when_every_match_was_deleted(monkeypatch, caplog):
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
 
 
-def test_card_is_drawn_without_the_optional_downloads(monkeypatch):
+def test_card_is_drawn_without_the_total_players(monkeypatch):
     async def fail(*_):
         raise TimeoutError
 
-    monkeypatch.setattr(remote, "_download", fail)
     monkeypatch.setattr(remote.get_lounge, "fetch_season_stats", fail)
     assert image_of(run("stats", name="alice", style="card")).size == (2400, 1350)
 
@@ -187,28 +178,37 @@ def test_flags():
     assert load_flag(None) is None
 
 
-def test_downloads_are_cached(fake_remote):
+def test_every_rank_has_its_own_emblem():
+    emblems = [load_emblem(rank) for rank in RANK_ORDER]
+    assert {emblem.size for emblem in emblems} == {(152, 152)}
+    assert len({emblem.tobytes() for emblem in emblems}) == len(RANK_ORDER)
+
+
+@pytest.mark.parametrize("rank", [rank for rank in RANK_DATA if RANK_DATA[rank]["url"]])
+def test_reported_ranks_use_the_emblem_of_their_rank(rank):
+    assert load_emblem(rank) is load_emblem(rank) is not None
+    assert load_emblem(rank).tobytes() == load_emblem(rank.split()[0]).tobytes()
+
+
+@pytest.mark.parametrize("rank", ["Placement", "Ranked", "Unknown", "", None])
+def test_other_ranks_have_no_emblem(rank):
+    assert load_emblem(rank) is None
+
+
+def test_total_players_are_cached(fake_remote):
     for _ in range(2):
         run("stats", name="alice", style="card")
-    ranks = ("Bronze", card().next_rank)
-    urls = [constants.RANK_DATA[rank]["url"] for rank in ranks]
-    assert sorted(fake_remote) == sorted(["total", *urls])
+    assert fake_remote == [(SEASON, MODE)]
 
 
-def test_a_failed_download_is_not_retried_at_once(monkeypatch):
+def test_a_failed_fetch_is_not_retried_at_once(monkeypatch):
     calls = []
 
-    async def fail(url):
-        calls.append(url)
+    async def fail(*args):
+        calls.append(args)
         raise TimeoutError
 
-    monkeypatch.setattr(remote, "_download", fail)
+    monkeypatch.setattr(remote.get_lounge, "fetch_season_stats", fail)
     for _ in range(2):
-        assert asyncio.run(remote.fetch_rank_emblem("Gold")) is None
+        assert asyncio.run(remote.fetch_total_players(SEASON, MODE)) is None
     assert len(calls) == 1
-
-
-def test_unranked_players_have_no_emblem(fake_remote):
-    assert asyncio.run(remote.fetch_rank_emblem("Placement")) is None
-    assert asyncio.run(remote.fetch_rank_emblem(None)) is None
-    assert fake_remote == []

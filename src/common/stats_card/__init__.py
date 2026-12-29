@@ -27,12 +27,6 @@ async def create_stats_card(
     player: dict, season: int, game_mode: str, last: int | None = None
 ) -> BytesIO:
     data = build_card_data(player, season, game_mode, last)
-    total_players, emblem, next_emblem = await asyncio.gather(
-        remote.fetch_total_players(season, game_mode),
-        remote.fetch_rank_emblem(data.rank),
-        remote.fetch_rank_emblem(data.next_rank),
-    )
+    total_players = await remote.fetch_total_players(season, game_mode)
     # Drawing takes a few hundred milliseconds, so keep it off the event loop.
-    return await asyncio.to_thread(
-        _render_png, data, total_players, emblem, next_emblem
-    )
+    return await asyncio.to_thread(_render_png, data, total_players)

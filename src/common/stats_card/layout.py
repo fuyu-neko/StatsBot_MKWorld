@@ -2,7 +2,7 @@
 
 from PIL import Image
 
-from common.stats_card.canvas import Canvas, load_flag, load_icon, mix
+from common.stats_card.canvas import Canvas, load_emblem, load_flag, load_icon, mix
 from common.stats_card.data import CardData, Row
 
 WIDTH, HEIGHT = 1200, 675
@@ -71,10 +71,11 @@ def _fit_name(canvas: Canvas, name: str, room: float, size: int = 34):
     return name, size
 
 
-def _draw_player(canvas, data: CardData, color, emblem, next_emblem) -> None:
+def _draw_player(canvas, data: CardData, color) -> None:
     _panel(canvas, 24, 24, 402, 266)
 
     # Rank badge, right aligned
+    emblem = load_emblem(data.rank)
     size = 22 if canvas.text_width(data.rank, 22, 700) < 110 else 18
     text_x = 52 if emblem else 15
     left = 398 - (canvas.text_width(data.rank, size, 700) + text_x + 15)
@@ -105,6 +106,7 @@ def _draw_player(canvas, data: CardData, color, emblem, next_emblem) -> None:
     canvas.text(52, 189, f"{data.mmr:,}", 82, digits, 700, spacing=-0.035)
 
     # Progress to the next rank
+    next_emblem = load_emblem(data.next_rank)
     end = 350 if next_emblem else 398
     canvas.rectangle((52, 216, end, 228), "#39424f", radius=6)
     filled = 52 + max(12, (end - 52) * data.progress)
@@ -361,16 +363,11 @@ def _draw_records(canvas, data: CardData) -> None:
         canvas.text(1154, y, value, 18, color, 600, "right")
 
 
-def render(
-    data: CardData,
-    total_players: int | None = None,
-    emblem: Image.Image | None = None,
-    next_emblem: Image.Image | None = None,
-) -> Image.Image:
+def render(data: CardData, total_players: int | None = None) -> Image.Image:
     canvas = Canvas(WIDTH, HEIGHT, BACKGROUND)
     # Placement and unknown ranks take the colour of the player's MMR
     color = RANK_COLORS.get(data.rank.split()[0], RANK_COLORS[data.band])
-    _draw_player(canvas, data, color, emblem, next_emblem)
+    _draw_player(canvas, data, color)
     _draw_history(canvas, data, total_players)
     _draw_tiles(canvas, data)
     _draw_recent(canvas, data.recent)
