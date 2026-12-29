@@ -61,7 +61,7 @@ class CardData:
     largest_loss: int | None
 
 
-def _mean(values: list) -> float | None:
+def mean(values: list) -> float | None:
     return sum(values) / len(values) if values else None
 
 
@@ -78,7 +78,7 @@ def _rows(events: list[dict], label) -> list[Row]:
         Row(
             label=name,
             events=len(group),
-            average=_mean([e["score"] for e in group]),
+            average=mean([e["score"] for e in group]),
             mmr_delta=sum(e["mmrDelta"] for e in group),
             win_rate=_wins(group) / len(group),
         )
@@ -105,7 +105,7 @@ def _streak(events: list[dict]) -> str:
     return f"{count} {word[count != 1]}"
 
 
-def _rank_bands(season: int, game_mode: str) -> list[tuple[int, str]]:
+def rank_bands(season: int, game_mode: str) -> list[tuple[int, str]]:
     # Sub-ranks such as "Gold 1" and "Gold 2" share one band.
     return [
         (bound, constants.get_rank(bound, season, game_mode).split()[0])
@@ -147,14 +147,14 @@ def build_card_data(
         history += [e["newMmr"] for e in reversed(events)]
         net = sum(deltas)
         peak = max(e["newMmr"] for e in events)
-        average = _mean(scores)
-        partner_average = _mean([p for e in events for p in e.get("partnerScores", [])])
+        average = mean(scores)
+        partner_average = mean([p for e in events for p in e.get("partnerScores", [])])
         largest_gain = max(deltas)
         comparison_label, comparison = "season", player["averageScore"]
         period = f"Last {count} match" + ("es" if count != 1 else "")
 
     mmr = player["mmr"]
-    bands = _rank_bands(season, game_mode)
+    bands = rank_bands(season, game_mode)
     index = max((i for i, (bound, _) in enumerate(bands) if bound <= mmr), default=0)
     band_start, band = bands[index]
     if index + 1 < len(bands):

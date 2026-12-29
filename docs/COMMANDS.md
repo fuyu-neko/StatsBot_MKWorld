@@ -88,6 +88,7 @@ Compare two players' shared matches (head-to-head).
 | `name2` | No | Second player (defaults to you) |
 | `season` | No | Season number (default: current season) |
 | `game_mode` | No | `24p` or `12p` (default: `24p`). MKWorld only — not shown when `GAME=mk8dx` |
+| `style` | No | `Classic`, or `Card` to get a single image (default: `Classic`) |
 
 #### `/partner`
 Compare two players' shared matches as partners (matches where they were on the same team).
@@ -280,6 +281,7 @@ MMR 推移グラフ付きの詳細なプレイヤー統計情報を表示。
 | `name2` | No | 2 人目のプレイヤー（省略時は実行者） |
 | `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
 | `game_mode` | No | `24p` または `12p`（デフォルト: `24p`）。MKWorld 専用で、`GAME=mk8dx` では表示されません |
+| `style` | No | `Classic`、または1枚の画像にまとめる `Card`（デフォルト: `Classic`） |
 
 #### `/partner`
 2 人のプレイヤーが同じチームで参加した試合の戦績を表示。

@@ -4,75 +4,30 @@ from PIL import Image
 
 from common.stats_card.canvas import Canvas, load_emblem, load_flag, load_icon, mix
 from common.stats_card.data import CardData, Row
+from common.stats_card.theme import (
+    BACKGROUND,
+    BORDER,
+    GAIN,
+    LOSS,
+    MUTED,
+    RANK_COLORS,
+    TEXT,
+    WHITE,
+    delta_color,
+    fit_name,
+    panel,
+    plural,
+    signed,
+)
 
 WIDTH, HEIGHT = 1200, 675
-
-BACKGROUND = "#0f1621"
-PANEL = [(0.0, "#212936"), (1.0, "#1b222d")]
-BORDER = "#3d4757"
-TEXT = "#f8f9fb"
-MUTED = "#aab3c1"
-GAIN = "#45c088"
-LOSS = "#f26a5e"
-WHITE = "#ffffff"
-
-# Brighter than the official rank colours, which are hard to read on dark panels.
-RANK_COLORS = {
-    "Iron": "#9a9aa3",
-    "Bronze": "#d1935c",
-    "Silver": "#bcc4cf",
-    "Gold": "#e6c14e",
-    "Platinum": "#4fbfb3",
-    "Sapphire": "#6a9bf0",
-    "Ruby": "#ee6a90",
-    "Diamond": "#8ccdf0",
-    "Master": "#a994f0",
-    "Grandmaster": "#e8656a",
-}
 
 ROW_HEIGHT = 37
 FIRST_ROW = 517
 
 
-def _signed(value: int | None) -> str:
-    if value is None:
-        return "N/A"
-    return f"{'+' if value >= 0 else '−'}{abs(value):,}"
-
-
-def _delta_color(value: int | None) -> str:
-    if value is None:
-        return MUTED
-    return GAIN if value >= 0 else LOSS
-
-
-def _plural(count: int, word: str) -> str:
-    return f"{count:,} {word}{'' if count == 1 else 's'}"
-
-
-def _panel(canvas: Canvas, x, y, width, height) -> None:
-    box = (x, y, x + width, y + height)
-    canvas.rectangle(box, PANEL, radius=22)
-    canvas.rectangle(box, BORDER, radius=22, line=2)
-
-
-def _fit_name(canvas: Canvas, name: str, room: float, size: int = 34):
-    """Shrink the name down to 20, then shorten it."""
-
-    def width(text):
-        return canvas.text_width(text, size, 700, -0.03)
-
-    while size > 20 and width(name) > room:
-        size -= 1
-    if width(name) > room:
-        while len(name) > 1 and width(name + "…") > room:
-            name = name[:-1]
-        name += "…"
-    return name, size
-
-
 def _draw_player(canvas, data: CardData, color) -> None:
-    _panel(canvas, 24, 24, 402, 266)
+    panel(canvas, 24, 24, 402, 266)
 
     # Rank badge, right aligned
     emblem = load_emblem(data.rank)
@@ -92,7 +47,7 @@ def _draw_player(canvas, data: CardData, color) -> None:
     flag = load_flag(data.country)
     room = left - 52 - 14
     beside = flag and canvas.text_width(data.name, 28, 700, -0.03) <= room - 46
-    name, size = _fit_name(canvas, data.name, room - 46 if beside else room)
+    name, size = fit_name(canvas, data.name, room - 46 if beside else room)
     width = canvas.text(52, 76, name, size, TEXT, 700, spacing=-0.03)
     subtitle_x = 52
     if beside:
@@ -136,7 +91,7 @@ def _draw_pill(canvas, x, parts: list[tuple[str, bool]]) -> float:
 
 
 def _draw_history(canvas, data: CardData, total_players: int | None) -> None:
-    _panel(canvas, 440, 24, 736, 266)
+    panel(canvas, 440, 24, 736, 266)
     x = 466 + canvas.text(466, 67, data.period, 21, TEXT, 700) + 17
     if data.position:
         parts = [("Overall ", False), (f"#{data.position:,}", True)]
@@ -144,10 +99,10 @@ def _draw_history(canvas, data: CardData, total_players: int | None) -> None:
             parts.append((f" of {total_players:,}", False))
         x += _draw_pill(canvas, x, parts) + 10
     if data.whole_season:
-        number, word = _plural(data.events, "event").split(" ")
+        number, word = plural(data.events, "event").split(" ")
         _draw_pill(canvas, x, [(number, True), (f" {word}", False)])
-    color = _delta_color(data.net)
-    canvas.text(1149, 67.7, _signed(data.net), 26, color, 700, "right")
+    color = delta_color(data.net)
+    canvas.text(1149, 67.7, signed(data.net), 26, color, 700, "right")
     _draw_chart(canvas, data)
 
 
@@ -229,7 +184,7 @@ def _draw_tiles(canvas, data: CardData) -> None:
     width, gap = 219.2, 14
 
     # Win rate
-    _panel(canvas, 24, 304, width, 130)
+    panel(canvas, 24, 304, width, 130)
     canvas.ring(69, 369, 28, 7.7, 1, "#3a4250")
     canvas.ring(69, 369, 28, 7.7, data.win_rate, GAIN)
     canvas.text(110, 342, "Win rate", 19, MUTED)
@@ -249,21 +204,21 @@ def _draw_tiles(canvas, data: CardData) -> None:
 
     partner = data.partner_average
     comparison = f"{data.comparison_label}: {data.comparison:.1f}"
-    first_places = "of " + _plural(data.events, "event")
+    first_places = "of " + plural(data.events, "event")
     tiles = [
         ("average", "Avg score", f"{data.average:.1f}", comparison),
         (
             "partner",
             "Partner avg",
             "N/A" if partner is None else f"{partner:.1f}",
-            _plural(data.team_events, "team event"),
+            plural(data.team_events, "team event"),
         ),
         ("top", "Top score", str(data.top_score), "best event"),
         ("first", "1st places", str(data.first_places), first_places),
     ]
     for i, (icon, title, value, detail) in enumerate(tiles, start=1):
         x = 24 + i * (width + gap)
-        _panel(canvas, x, 304, width, 130)
+        panel(canvas, x, 304, width, 130)
         canvas.picture(load_icon(icon), x + 22, 322, 22, 22)
         canvas.text(x + 52, 340, title, 19, MUTED)
         canvas.text(x + 22, 383, value, 40, TEXT, 700, spacing=-0.02)
@@ -279,11 +234,11 @@ def _draw_tiles(canvas, data: CardData) -> None:
 
 
 def _draw_recent(canvas, recent: list[int]) -> None:
-    _panel(canvas, 24, 448, 258, 203)
+    panel(canvas, 24, 448, 258, 203)
     canvas.text(48, 488, f"Last {len(recent)}", 19, TEXT, 700)
 
     total = sum(recent)
-    text, color = _signed(total), _delta_color(total)
+    text, color = signed(total), delta_color(total)
     left = 258 - canvas.text_width(text, 21, 700) - 25
     canvas.rectangle((left, 465, 258, 499), color, radius=9, opacity=0.17)
     canvas.rectangle((left, 465, 258, 499), color, radius=9, opacity=0.47, line=1.5)
@@ -295,7 +250,7 @@ def _draw_recent(canvas, recent: list[int]) -> None:
         x, height = 48 + i * 21.2, max(4, abs(delta) / largest * 58)
         y = 572 - height if delta >= 0 else 574
         box = (x, y, x + 15, y + height)
-        canvas.rectangle(box, _delta_color(delta), radius=3.5)
+        canvas.rectangle(box, delta_color(delta), radius=3.5)
 
 
 def _draw_rules(canvas, left, right, count: int) -> None:
@@ -325,16 +280,16 @@ def _draw_breakdowns(canvas, data: CardData) -> None:
     def average(row):
         return f"{row.average:.1f}", TEXT, 600
 
-    _panel(canvas, 296, 448, 344, 203)
+    panel(canvas, 296, 448, 344, 203)
     columns = [
         ("Format", 318, None),
         ("Events", 459, lambda row: (f"{row.events:,}", MUTED, 400)),
         ("Avg", 529.5, average),
-        ("MMR", 618, lambda r: (_signed(r.mmr_delta), _delta_color(r.mmr_delta), 600)),
+        ("MMR", 618, lambda r: (signed(r.mmr_delta), delta_color(r.mmr_delta), 600)),
     ]
     _draw_table(canvas, 318, 618, columns, data.formats)
 
-    _panel(canvas, 654, 448, 250, 203)
+    panel(canvas, 654, 448, 250, 203)
     columns = [
         ("Tier", 676, None),
         ("Avg", 811, average),
@@ -344,15 +299,15 @@ def _draw_breakdowns(canvas, data: CardData) -> None:
 
 
 def _draw_records(canvas, data: CardData) -> None:
-    _panel(canvas, 918, 448, 258, 203)
+    panel(canvas, 918, 448, 258, 203)
     canvas.text(940, 482, "Performance Records", 19, TEXT, 700)
     gain, loss = data.largest_gain, data.largest_loss
-    loss_text = "None" if loss is None else _signed(loss)
+    loss_text = "None" if loss is None else signed(loss)
     peak = "N/A" if data.peak is None else f"{data.peak:,}"
     records = [
         ("streak", "Streak", data.streak, TEXT),
-        ("up", "Largest gain", _signed(gain), _delta_color(gain)),
-        ("down", "Largest loss", loss_text, _delta_color(loss)),
+        ("up", "Largest gain", signed(gain), delta_color(gain)),
+        ("down", "Largest loss", loss_text, delta_color(loss)),
         ("peak", "Peak MMR", peak, TEXT if data.peak is not None else MUTED),
     ]
     _draw_rules(canvas, 940, 1154, len(records))

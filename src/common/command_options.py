@@ -8,6 +8,23 @@ from common import constants
 from common import game_config as cfg
 
 
+# Values of the ``style`` option
+CLASSIC = "classic"
+CARD = "card"
+
+
+def style_option(func):
+    func = app_commands.describe(
+        style="Classic, or Card to get a single image (default: Classic)"
+    )(func)
+    return app_commands.choices(
+        style=[
+            app_commands.Choice(name="Classic", value=CLASSIC),
+            app_commands.Choice(name="Card", value=CARD),
+        ]
+    )(func)
+
+
 def game_mode_option(func=None, *, description: str | None = None):
     def decorator(inner):
         if cfg.HAS_GAME_MODE_CHOICE:

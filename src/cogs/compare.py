@@ -1,4 +1,5 @@
 import datetime as dt
+import logging
 import os
 
 import discord
@@ -7,8 +8,29 @@ from discord.ext import commands
 
 import common.data_handler as data_handler
 from common import game_config as cfg
-from common.command_options import game_mode_option, reject_unsupported_season
+from common.command_options import (
+    CARD,
+    CLASSIC,
+    game_mode_option,
+    reject_unsupported_season,
+    style_option,
+)
 from common.plotting import create_h2h_plot, create_partner_plot
+from common.stats_card import create_h2h_card
+
+
+async def _build_h2h_card(
+    p1: dict, p2: dict, opponent_ids: list[int], season: int, game_mode: str
+) -> discord.File | None:
+    """The card, or None if it could not be drawn."""
+    names = f"{p1['name']} vs {p2['name']}"
+    try:
+        image = await create_h2h_card(p1, p2, opponent_ids, season, game_mode)
+    except Exception:
+        logging.exception(f"Could not draw the head-to-head card for {names}")
+        return None
+    description = f"S{season} {cfg.label(game_mode)} head-to-head: {names}"
+    return discord.File(image, filename="h2h_card.png", description=description)
 
 
 class Compare(commands.Cog):
@@ -24,6 +46,7 @@ class Compare(commands.Cog):
         name2="Second player (defaults to you)",
         season="Season number (default: current season)",
     )
+    @style_option
     @game_mode_option
     async def h2h(
         self,
@@ -32,6 +55,7 @@ class Compare(commands.Cog):
         name2: str | None = None,
         season: int | None = int(os.getenv("CURRENT_SEASON")),
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        style: str = CLASSIC,
     ):
         if await reject_unsupported_season(interaction, season):
             return
@@ -98,6 +122,12 @@ class Compare(commands.Cog):
                 ephemeral=True,
             )
             return
+
+        if style == CARD:
+            file = await _build_h2h_card(p1, p2, opponent_ids, season, game_mode)
+            if file:
+                await interaction.followup.send(file=file)
+                return
 
         p1_beats_p2 = sum(
             1 for cid in opponent_ids if c1[cid]["rank"] < c2[cid]["rank"]
