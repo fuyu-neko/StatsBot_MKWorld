@@ -174,10 +174,17 @@ def _draw_chart(canvas, data: CardData) -> None:
     canvas.disc(*points[-1], 7.5, line_color(history[-1]))
     if data.peak in history:
         x, y = points[history.index(data.peak)]
-        canvas.disc(x, y, 9.5, WHITE)
-        canvas.disc(x, y, 6.5, line_color(data.peak))
+        # Smaller than the last point, so that both are visible at the same place
+        canvas.disc(x, y, 6, WHITE)
+        canvas.disc(x, y, 3.8, line_color(data.peak))
+        text = f"Peak {data.peak:,}"
         x = min(max(x, left + 62), line_right - 10)
-        canvas.text(x, y - 16, f"Peak {data.peak:,}", 18, TEXT, 700, "center")
+        # Keep clear of the rank names at the same height
+        near = [name for label_y, name, _ in labels if abs(label_y - (y - 16)) < 20]
+        if near:
+            names = max(canvas.text_width(name, 18, 600) for name in near)
+            x = min(x, right - 14 - names - 10 - canvas.text_width(text, 18, 700) / 2)
+        canvas.text(x, y - 16, text, 18, TEXT, 700, "center")
 
 
 def _draw_tiles(canvas, data: CardData) -> None:

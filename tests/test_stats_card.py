@@ -212,3 +212,32 @@ def test_a_failed_fetch_is_not_retried_at_once(monkeypatch):
     for _ in range(2):
         assert asyncio.run(remote.fetch_total_players(SEASON, MODE)) is None
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("above", [20, 200, 400, 600, 800, 1000])
+def test_a_late_peak_does_not_cover_the_rank_names(monkeypatch, above):
+    """The peak is the newest match, at different heights within a rank band."""
+    peak = constants.get_mmr_definition(SEASON, MODE)[-2] + above
+    low = peak - 2500
+    changes = [
+        change(i, 1 + i, 100, low + 100 * i, 90, 1, 9) for i in reversed(range(26))
+    ]
+    source = {**player(3, "Carol", changes), "maxMmr": peak}
+    texts = []
+    draw = layout.Canvas.text
+
+    def record(canvas, x, y, text, size, color, weight=400, align="left", spacing=0.0):
+        width = draw(canvas, x, y, text, size, color, weight, align, spacing)
+        left = x - {"left": 0, "center": width / 2, "right": width}[align]
+        texts.append((text, left, left + width, y))
+        return width
+
+    monkeypatch.setattr(layout.Canvas, "text", record)
+    layout.render(card(source))
+
+    _, left, right, y = next(t for t in texts if t[0].startswith("Peak 1"))
+    names = [t for t in texts if t[0] in RANK_ORDER and t[1] > 900 and t[3] < 290]
+    assert names
+    for name, start, end, name_y in names:
+        apart = right <= start or end <= left or abs(name_y - y) >= 18
+        assert apart, f"the peak covers {name}"
