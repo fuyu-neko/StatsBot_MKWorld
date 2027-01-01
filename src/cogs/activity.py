@@ -1,5 +1,4 @@
 import datetime as dt
-import os
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -81,7 +80,7 @@ class Activity(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
+        season: int | None = None,
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
         timezone: str | None = "UTC",
     ):
@@ -103,7 +102,7 @@ class Activity(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
+        season: int | None = None,
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
         timezone: str | None = "UTC",
     ):
@@ -125,7 +124,7 @@ class Activity(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
+        season: int | None = None,
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
         timezone: str | None = "UTC",
     ):
@@ -142,7 +141,8 @@ class Activity(commands.Cog):
         timezone: str | None,
         period: str,
     ):
-        if await reject_unsupported_season(interaction, season):
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -184,9 +184,7 @@ class Activity(commands.Cog):
                 ts = int(dt.datetime.combine(d, dt.time(0, 0), tzinfo=tz).timestamp())
                 lines.append(f"<t:{ts}:d> : {b['count']} ({b['delta']:+d} MMR)")
             field_values = ["\n".join(lines)]
-            empty_msg = (
-                f"{player['name']} has no {game_mode} matches in the last 14 days."
-            )
+            empty_msg = f"{player['name']} has no {cfg.short_label(game_mode)} matches in the last 14 days."
             title = f"S{season} Daily Data - {cfg.label(game_mode)}"
         elif period == "weekly":
             buckets = {}
@@ -210,7 +208,7 @@ class Activity(commands.Cog):
                 "```\n" + "\n".join(lines[i : i + 20]) + "\n```"
                 for i in range(0, len(lines), 20)
             ]
-            empty_msg = f"{player['name']} has no {game_mode} matches this season."
+            empty_msg = f"{player['name']} has no {cfg.short_label(game_mode)} matches this season."
             title = f"S{season} Weekly Data - {cfg.label(game_mode)}"
         else:  # monthly
             buckets = {}
@@ -223,7 +221,7 @@ class Activity(commands.Cog):
             ordered = sorted(buckets.items())
             lines = [f"{ym}: {b['count']} ({b['delta']:+d} MMR)" for ym, b in ordered]
             field_values = ["\n".join(lines)]
-            empty_msg = f"{player['name']} has no {game_mode} matches this season."
+            empty_msg = f"{player['name']} has no {cfg.short_label(game_mode)} matches this season."
             title = f"S{season} Monthly Data - {cfg.label(game_mode)}"
 
         if not lines:

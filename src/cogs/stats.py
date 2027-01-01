@@ -1,6 +1,5 @@
 import datetime as dt
 import logging
-import os
 from datetime import datetime
 
 import discord
@@ -57,12 +56,13 @@ class Stats(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
+        season: int | None = None,
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
         last: int | None = None,
         style: str = CLASSIC,
     ):
-        if await reject_unsupported_season(interaction, season):
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -208,10 +208,11 @@ class Stats(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
+        season: int | None = None,
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
     ):
-        if await reject_unsupported_season(interaction, season):
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -228,7 +229,7 @@ class Stats(commands.Cog):
         table_events = data_handler.get_table_events(player)
         if not table_events:
             await interaction.followup.send(
-                f"{player['name']} has no {game_mode} matches in S{season}.",
+                f"{player['name']} has no {cfg.short_label(game_mode)} matches in S{season}.",
                 ephemeral=True,
             )
             return

@@ -1,5 +1,4 @@
 import datetime as dt
-import os
 from datetime import datetime
 
 import discord
@@ -23,7 +22,9 @@ class Profile(commands.Cog):
         if name is None:
             name = str(interaction.user.id)
         player = await data_handler.fetch_player_info(
-            name, season=os.getenv("CURRENT_SEASON"), game_mode=cfg.DEFAULT_GAME_MODE
+            name,
+            season=cfg.current_season(cfg.DEFAULT_GAME_MODE),
+            game_mode=cfg.DEFAULT_GAME_MODE,
         )
 
         if player is None:
@@ -34,7 +35,7 @@ class Profile(commands.Cog):
 
         embed = discord.Embed(
             title=f"Namelog for {player['name']}",
-            url=cfg.player_url(player["playerId"]),
+            url=cfg.player_url(player["playerId"], cfg.DEFAULT_GAME_MODE),
             timestamp=dt.datetime.now(dt.UTC),
         )
 
@@ -63,7 +64,9 @@ class Profile(commands.Cog):
         if name is None:
             name = str(interaction.user.id)
         player = await data_handler.fetch_player(
-            name, season=os.getenv("CURRENT_SEASON"), game_mode=cfg.DEFAULT_GAME_MODE
+            name,
+            season=cfg.current_season(cfg.DEFAULT_GAME_MODE),
+            game_mode=cfg.DEFAULT_GAME_MODE,
         )
 
         if player is None:
@@ -74,7 +77,7 @@ class Profile(commands.Cog):
 
         embed = discord.Embed(
             title=f"Friend Code for {player['name']}",
-            url=cfg.player_url(player["id"]),
+            url=cfg.player_url(player["id"], cfg.DEFAULT_GAME_MODE),
             timestamp=dt.datetime.now(dt.UTC),
         )
 

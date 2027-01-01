@@ -81,7 +81,8 @@ GAME=mkworld
 ENVIRONMENT=staging
 DISCORD_BOT_TOKEN_STAGING=your_discord_bot_token_for_staging
 DISCORD_BOT_TOKEN_PRODUCTION=your_discord_bot_token_for_production
-CURRENT_SEASON=4
+CURRENT_SEASON_MKWORLD=4
+CURRENT_SEASON_MK8DX=16
 WEBSITE_URL=https://lounge.mkcentral.com
 MKCentral_Site_URL=https://mkcentral.com
 DEBUG_MODE=True
@@ -94,7 +95,7 @@ Mods_Role_ID=your_mod_role_id
 | `ENVIRONMENT` | Selects which token to use: `staging` or `production` |
 | `DISCORD_BOT_TOKEN_STAGING` | Discord bot token used when `ENVIRONMENT=staging` |
 | `DISCORD_BOT_TOKEN_PRODUCTION` | Discord bot token used when `ENVIRONMENT=production` |
-| `CURRENT_SEASON` | Current season number of the selected lounge (MK8DX is supported from season 4) |
+| `CURRENT_SEASON_MKWORLD`, `CURRENT_SEASON_MK8DX` | Current season number of each lounge (MK8DX is supported from season 4). `CURRENT_SEASON` still works for the lounge selected by `GAME` |
 | `WEBSITE_URL` | MKCentral Lounge API base URL |
 | `MKCentral_Site_URL` | MKCentral website URL |
 | `DEBUG_MODE` | Enable debug logging (`True`/`False`) |
@@ -219,7 +220,8 @@ GAME=mkworld
 ENVIRONMENT=staging
 DISCORD_BOT_TOKEN_STAGING=your_discord_bot_token_for_staging
 DISCORD_BOT_TOKEN_PRODUCTION=your_discord_bot_token_for_production
-CURRENT_SEASON=4
+CURRENT_SEASON_MKWORLD=4
+CURRENT_SEASON_MK8DX=16
 WEBSITE_URL=https://lounge.mkcentral.com
 MKCentral_Site_URL=https://mkcentral.com
 DEBUG_MODE=True
@@ -232,7 +234,7 @@ Mods_Role_ID=your_mod_role_id
 | `ENVIRONMENT` | 使用するトークンを選択（`staging` または `production`） |
 | `DISCORD_BOT_TOKEN_STAGING` | `ENVIRONMENT=staging` のときに使用される Discord Bot トークン |
 | `DISCORD_BOT_TOKEN_PRODUCTION` | `ENVIRONMENT=production` のときに使用される Discord Bot トークン |
-| `CURRENT_SEASON` | 選択したラウンジの現在のシーズン番号（MK8DX はシーズン 4 以降に対応） |
+| `CURRENT_SEASON_MKWORLD`, `CURRENT_SEASON_MK8DX` | 各ラウンジの現在のシーズン番号（MK8DX はシーズン 4 以降に対応）。`GAME` で選んだラウンジには、従来の `CURRENT_SEASON` も使える |
 | `WEBSITE_URL` | MKCentral Lounge API のベース URL |
 | `MKCentral_Site_URL` | MKCentral ウェブサイトの URL |
 | `DEBUG_MODE` | デバッグログの有効化（`True`/`False`） |

@@ -1,6 +1,5 @@
 import datetime as dt
 import logging
-import os
 
 import discord
 from discord import app_commands
@@ -53,11 +52,12 @@ class Compare(commands.Cog):
         interaction: discord.Interaction,
         name1: str,
         name2: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
+        season: int | None = None,
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
         style: str = CLASSIC,
     ):
-        if await reject_unsupported_season(interaction, season):
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -245,10 +245,11 @@ class Compare(commands.Cog):
         interaction: discord.Interaction,
         name1: str,
         name2: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
+        season: int | None = None,
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
     ):
-        if await reject_unsupported_season(interaction, season):
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -302,7 +303,7 @@ class Compare(commands.Cog):
         if not partner_ids:
             await interaction.followup.send(
                 f"{p1['name']} and {p2['name']} have not played as partners "
-                f"in {game_mode} S{season}.",
+                f"in {cfg.short_label(game_mode)} S{season}.",
                 ephemeral=True,
             )
             return

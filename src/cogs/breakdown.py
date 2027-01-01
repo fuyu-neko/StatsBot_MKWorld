@@ -1,5 +1,4 @@
 import datetime as dt
-import os
 import statistics
 
 import discord
@@ -47,10 +46,11 @@ class Breakdown(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
+        season: int | None = None,
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
     ):
-        if await reject_unsupported_season(interaction, season):
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -200,10 +200,11 @@ class Breakdown(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
+        season: int | None = None,
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
     ):
-        if await reject_unsupported_season(interaction, season):
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -363,13 +364,14 @@ class Breakdown(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
+        season: int | None = None,
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
         tier: str | None = None,
         last: int | None = None,
         show_partner_scores: str | None = "no",
     ):
-        if await reject_unsupported_season(interaction, season):
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 

@@ -38,14 +38,13 @@ class Matches(commands.Cog):
         if name is None:
             name = str(interaction.user.id)
 
-        season = os.getenv("CURRENT_SEASON")
         modes = [game_mode] if game_mode is not None else list(cfg.GAME_MODES)
 
         candidates = []
         player_name_for_error = name
         for mode in modes:
             mode_player = await data_handler.fetch_player_info(
-                name, season=season, game_mode=mode
+                name, season=cfg.current_season(mode), game_mode=mode
             )
             if mode_player is None:
                 continue
@@ -246,7 +245,7 @@ class Matches(commands.Cog):
 
         embed = discord.Embed(
             title=f"Expected MMR Changes for Table ID: {table_id}",
-            url=cfg.table_url(table_id),
+            url=cfg.table_url(table_id, cfg.mode_from_api(table_details.get("game"))),
             colour=0x1DA3DD,
             timestamp=dt.datetime.now(dt.UTC),
         )
@@ -287,9 +286,9 @@ class Matches(commands.Cog):
         players_per_team = len(teams[0]["names"])
         num_players = num_teams * players_per_team
 
-        supported_sizes = (12, 24) if cfg.MAX_PLAYERS == 24 else (12,)
-        if num_players not in supported_sizes:
-            expected = "- or ".join(str(size) for size in supported_sizes)
+        modes = {cfg.num_players(mode): mode for mode in cfg.GAME_MODES}
+        if num_players not in modes:
+            expected = "- or ".join(str(size) for size in sorted(modes))
             await interaction.followup.send(
                 f"Only {expected}-player rooms are supported (parsed "
                 f"{num_players} players in {num_teams} teams).",
@@ -298,10 +297,9 @@ class Matches(commands.Cog):
             return
 
         if seed is None:
-            game_mode = "24p" if num_players == 24 else "12p"
-            season = os.getenv("CURRENT_SEASON")
+            game_mode = modes[num_players]
             player = await data_handler.fetch_player(
-                str(interaction.user.id), season, game_mode
+                str(interaction.user.id), cfg.current_season(game_mode), game_mode
             )
             if player is None or "name" not in player:
                 await interaction.followup.send(

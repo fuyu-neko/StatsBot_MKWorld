@@ -25,7 +25,9 @@ class Staff(commands.Cog):
         if name is None:
             name = str(interaction.user.id)
         player = await data_handler.fetch_player(
-            name, season=os.getenv("CURRENT_SEASON"), game_mode=cfg.DEFAULT_GAME_MODE
+            name,
+            season=cfg.current_season(cfg.DEFAULT_GAME_MODE),
+            game_mode=cfg.DEFAULT_GAME_MODE,
         )
 
         if player is None:
@@ -42,7 +44,7 @@ class Staff(commands.Cog):
 
         embed = discord.Embed(
             title="Player Data",
-            url=cfg.player_url(player["id"]),
+            url=cfg.player_url(player["id"], cfg.DEFAULT_GAME_MODE),
             description=player["name"],
             timestamp=dt.datetime.now(dt.UTC),
         )

@@ -1,6 +1,5 @@
 """Turn an API player into the numbers shown on the card."""
 
-import os
 from dataclasses import dataclass
 
 from common import constants, data_handler
@@ -139,7 +138,7 @@ def build_card_data(
         partner_average = player.get("partnerAverage")
         largest_gain = player.get("largestGain")
         comparison_label, comparison = "last 10", player["averageLastTen"]
-        current = str(season) == os.getenv("CURRENT_SEASON")
+        current = season == cfg.current_season(game_mode)
         period = "This season" if current else f"Season {season}"
     else:
         oldest = events[-1]
@@ -165,7 +164,7 @@ def build_card_data(
         next_rank, to_next, progress = None, 0, 1.0
 
     country = player.get("countryCode")
-    mode = game_mode if cfg.HAS_GAME_MODE_CHOICE else cfg.DISPLAY_NAME
+    mode = cfg.short_label(game_mode)
     return CardData(
         name=player["name"],
         country=country,

@@ -62,14 +62,15 @@ def game_mode_option(func=None, *, description: str | None = None):
 
 
 async def reject_unsupported_season(
-    interaction: discord.Interaction, season: int | None
+    interaction: discord.Interaction, season: int, game_mode: str
 ) -> bool:
-    if season is None or int(season) >= constants.MIN_SEASON:
+    min_season = constants.min_season(game_mode)
+    if season >= min_season:
         return False
 
     message = (
-        f"{cfg.DISPLAY_NAME} stats are only available from "
-        f"Season {constants.MIN_SEASON} onwards."
+        f"{cfg.display_name(game_mode)} stats are only available from "
+        f"Season {min_season} onwards."
     )
     if interaction.response.is_done():
         await interaction.followup.send(message, ephemeral=True)

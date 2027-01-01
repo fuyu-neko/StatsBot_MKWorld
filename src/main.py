@@ -117,7 +117,10 @@ def get_bot_token() -> str:
     token = os.getenv(token_key)
     if not token:
         raise RuntimeError(f"{token_key} is not set in environment")
-    logging.info(f"Starting {cfg.DISPLAY_NAME} bot in {env.upper()} mode")
+    season = cfg.current_season(cfg.DEFAULT_GAME_MODE)
+    logging.info(
+        f"Starting {cfg.DISPLAY_NAME} bot in {env.upper()} mode, season {season}"
+    )
     return token
 
 

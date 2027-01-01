@@ -1,5 +1,4 @@
 import datetime as dt
-import os
 
 import discord
 from discord import app_commands
@@ -25,10 +24,11 @@ class MMR(commands.Cog):
         self,
         interaction: discord.Interaction,
         names: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
+        season: int | None = None,
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
     ):
-        if await reject_unsupported_season(interaction, season):
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         # if multiple names are provided,
         # split them into a list and fetch MMR data for each player
@@ -105,7 +105,7 @@ class MMR(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
+        season: int | None = None,
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
     ):
         await self._show_mmr(interaction, name, season, game_mode, "average")
@@ -123,7 +123,7 @@ class MMR(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
+        season: int | None = None,
         game_mode: str | None = cfg.DEFAULT_GAME_MODE,
     ):
         await self._show_mmr(interaction, name, season, game_mode, "peak")
@@ -136,7 +136,8 @@ class MMR(commands.Cog):
         game_mode: str | None,
         type: str,
     ):
-        if await reject_unsupported_season(interaction, season):
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
