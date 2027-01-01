@@ -1,3 +1,4 @@
+import asyncio
 import datetime as dt
 import os
 from datetime import datetime
@@ -42,10 +43,13 @@ class Matches(commands.Cog):
 
         candidates = []
         player_name_for_error = name
-        for mode in modes:
-            mode_player = await data_handler.fetch_player_info(
-                name, season=cfg.current_season(mode), game_mode=mode
+        mode_players = await asyncio.gather(
+            *(
+                data_handler.fetch_player_info(name, cfg.current_season(mode), mode)
+                for mode in modes
             )
+        )
+        for mode_player in mode_players:
             if mode_player is None:
                 continue
             player_name_for_error = mode_player["name"]

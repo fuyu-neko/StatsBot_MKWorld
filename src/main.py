@@ -7,6 +7,7 @@ from discord import app_commands
 from discord.ext import commands
 from dotenv import load_dotenv
 
+from API import get_lounge
 from API.get_lounge import LoungeAPIError
 from common import game_config as cfg
 
@@ -36,8 +37,14 @@ class StatsBot(commands.AutoShardedBot):
         # command_prefix is required by commands.Bot; unused since all commands are slash commands.
         super().__init__(
             command_prefix=commands.when_mentioned,
-            intents=discord.Intents.default(),
+            # Messages and reactions are not needed for slash commands.
+            intents=discord.Intents(guilds=True),
+            max_messages=None,
         )
+
+    async def close(self) -> None:
+        await get_lounge.close()
+        await super().close()
 
     async def on_ready(self):
         logging.info(f"Logged in as {self.user} (ID: {self.user.id})")
@@ -77,34 +84,6 @@ async def on_app_command_error(
         await interaction.followup.send(msg, ephemeral=True)
     else:
         await interaction.response.send_message(msg, ephemeral=True)
-
-
-@bot.event
-async def on_command_error(ctx, error):
-    if isinstance(error, app_commands.CommandNotFound):
-        await ctx.send("Command not found. Use `^help` to see available commands.")
-    elif isinstance(error, app_commands.BotMissingPermissions):
-        await ctx.send(
-            "I don't have the necessary permissions to execute this command."
-        )
-    elif isinstance(error, app_commands.MissingPermissions):
-        await ctx.send(
-            "You don't have the necessary permissions to execute this command."
-        )
-    elif isinstance(error, commands.CommandOnCooldown):
-        await ctx.send(
-            f"This command is on cooldown. \
-                        Try again in {error.retry_after:.2f} seconds."
-        )
-    elif isinstance(error, app_commands.MissingAnyRole):
-        await ctx.send("You don't have the required role to execute this command.")
-    elif isinstance(error, app_commands.NoPrivateMessage):
-        await ctx.send("This command cannot be used in private messages.")
-    elif isinstance(error, app_commands.CheckFailure):
-        await ctx.send("You don't meet the requirements to execute this command.")
-    else:
-        logging.error(f"An error occurred: {error}")
-        await ctx.send("An unexpected error occurred. Please try again later.")
 
 
 def get_bot_token() -> str:

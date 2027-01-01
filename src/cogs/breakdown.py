@@ -10,7 +10,12 @@ import common.data_handler as data_handler
 from common import game_config as cfg
 from common.command_options import game_mode_option, reject_unsupported_season
 from common.formats import FORMAT_ORDER, derive_format, player_heading
-from common.plotting import create_formats_plot, create_scores_plot, create_tiers_plot
+from common.plotting import (
+    create_formats_plot,
+    create_scores_plot,
+    create_tiers_plot,
+    draw,
+)
 
 TIER_ORDER = [
     "SQ",
@@ -138,7 +143,8 @@ class Breakdown(commands.Cog):
                 }
             )
 
-        plot_image = create_tiers_plot(
+        plot_image = await draw(
+            create_tiers_plot,
             tier_rows=tier_rows,
             season=season,
             player_name=player["name"],
@@ -292,7 +298,8 @@ class Breakdown(commands.Cog):
                 }
             )
 
-        plot_image = create_formats_plot(
+        plot_image = await draw(
+            create_formats_plot,
             format_rows=format_rows,
             season=season,
             player_name=player["name"],
@@ -429,7 +436,8 @@ class Breakdown(commands.Cog):
                 statistics.mean(flat_partner_scores) if flat_partner_scores else None
             )
 
-        plot_image = create_scores_plot(
+        plot_image = await draw(
+            create_scores_plot,
             scores=scores_list,
             average=avg_score,
             season=season,

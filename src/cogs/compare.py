@@ -14,7 +14,7 @@ from common.command_options import (
     reject_unsupported_season,
     style_option,
 )
-from common.plotting import create_h2h_plot, create_partner_plot
+from common.plotting import create_h2h_plot, create_partner_plot, draw
 from common.stats_card import create_h2h_card
 
 
@@ -66,13 +66,14 @@ class Compare(commands.Cog):
             name2 = name1
             name1 = str(interaction.user.id)
 
-        p1 = await data_handler.fetch_player_info(name1, season, game_mode)
+        p1, p2 = await data_handler.fetch_player_infos(
+            [name1, name2], season, game_mode
+        )
         if p1 is None:
             await interaction.followup.send(
                 f"Player '{name1}' not found.", ephemeral=True
             )
             return
-        p2 = await data_handler.fetch_player_info(name2, season, game_mode)
         if p2 is None:
             await interaction.followup.send(
                 f"Player '{name2}' not found.", ephemeral=True
@@ -214,7 +215,9 @@ class Compare(commands.Cog):
             "recent": recent,
         }
 
-        plot_image = create_h2h_plot(stats=stats, season=season, game_mode=game_mode)
+        plot_image = await draw(
+            create_h2h_plot, stats=stats, season=season, game_mode=game_mode
+        )
         file = discord.File(plot_image, filename="h2h.png")
 
         embed = discord.Embed(
@@ -257,13 +260,14 @@ class Compare(commands.Cog):
             name2 = name1
             name1 = str(interaction.user.id)
 
-        p1 = await data_handler.fetch_player_info(name1, season, game_mode)
+        p1, p2 = await data_handler.fetch_player_infos(
+            [name1, name2], season, game_mode
+        )
         if p1 is None:
             await interaction.followup.send(
                 f"Player '{name1}' not found.", ephemeral=True
             )
             return
-        p2 = await data_handler.fetch_player_info(name2, season, game_mode)
         if p2 is None:
             await interaction.followup.send(
                 f"Player '{name2}' not found.", ephemeral=True
@@ -383,8 +387,8 @@ class Compare(commands.Cog):
             "recent": recent,
         }
 
-        plot_image = create_partner_plot(
-            stats=stats, season=season, game_mode=game_mode
+        plot_image = await draw(
+            create_partner_plot, stats=stats, season=season, game_mode=game_mode
         )
         file = discord.File(plot_image, filename="partner.png")
 

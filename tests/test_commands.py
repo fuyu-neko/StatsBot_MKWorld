@@ -187,11 +187,15 @@ def fake_api(monkeypatch):
                     score["prevMmr"] = 40
         return result
 
+    async def season_stats(season, game_mode):
+        return {"totalPlayers": 2000}
+
     api = data_handler.api_lounge
     for prefix in ("fetch_player", "fetch_player_info"):
         monkeypatch.setattr(api, f"{prefix}_by_name", by_name)
         monkeypatch.setattr(api, f"{prefix}_by_discord", by_discord)
     monkeypatch.setattr(api, "fetch_table", fetch_table)
+    monkeypatch.setattr(api, "fetch_season_stats", season_stats)
 
 
 COGS = (Activity, Breakdown, Compare, Matches, MMR, Profile, Staff, Stats)
@@ -511,3 +515,39 @@ def test_stats_of_a_player_with_only_sq_matches(monkeypatch):
     values = fields(run("stats", name="carol"))
     assert values["Avg. Score (No SQ)"] == "N/A"
     assert values["Avg. Score Last10 (No SQ)"] == "N/A"
+
+
+@pytest.mark.parametrize(
+    ("command", "options"),
+    [
+        *((c, {}) for c in ("stats", "streak", "tiers", "fs", "scores", "wd", "md")),
+        *((c, {}) for c in ("averagemmr", "peakmmr", "namelog", "lastmatch")),
+        ("stats", {"style": "card"}),
+        ("stats", {"last": 2}),
+    ],
+)
+def test_commands_do_not_change_the_shared_player(monkeypatch, command, options):
+    """Fetched players are cached, so a change would reach the next command."""
+    shared = copy.deepcopy(PLAYERS["alice"])
+
+    async def by_name(name, season, game_mode):
+        return shared
+
+    for name in ("fetch_player_by_name", "fetch_player_info_by_name"):
+        monkeypatch.setattr(data_handler.api_lounge, name, by_name)
+    run(command, name="alice", **options)
+    assert shared == PLAYERS["alice"]
+
+
+@pytest.mark.parametrize(
+    ("command", "options"), [("h2h", {}), ("h2h", {"style": "card"}), ("partner", {})]
+)
+def test_comparisons_do_not_change_the_shared_players(monkeypatch, command, options):
+    shared = copy.deepcopy(PLAYERS)
+
+    async def by_name(name, season, game_mode):
+        return shared[name]
+
+    monkeypatch.setattr(data_handler.api_lounge, "fetch_player_info_by_name", by_name)
+    run(command, name1="alice", name2="bob", **options)
+    assert shared == PLAYERS

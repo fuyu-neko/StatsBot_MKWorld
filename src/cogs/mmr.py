@@ -49,15 +49,15 @@ class MMR(commands.Cog):
             total_mmr = 0
             total_players = 0
 
-            for name in names.split(","):
-                player = await data_handler.fetch_player_info(
-                    name.strip(), season, game_mode
-                )
-
+            name_list = [name.strip() for name in names.split(",")]
+            players = await data_handler.fetch_player_infos(
+                name_list, season, game_mode
+            )
+            for name, player in zip(name_list, players):
                 # return error message if player is not found
                 if player is None:
                     embed.add_field(
-                        name=name.strip(),
+                        name=name,
                         value="```\nPlayer Not Found\n```",
                         inline=False,
                     )
@@ -66,7 +66,7 @@ class MMR(commands.Cog):
                 # return error message if player has no MMR data
                 if "mmr" not in player:
                     embed.add_field(
-                        name=name.strip(), value="```\nPlacement\n```", inline=False
+                        name=name, value="```\nPlacement\n```", inline=False
                     )
                     continue
 

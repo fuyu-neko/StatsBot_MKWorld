@@ -17,7 +17,7 @@ from common.command_options import (
     style_option,
 )
 from common.formats import decimal_or_na, player_heading
-from common.plotting import create_plot, create_streak_plot
+from common.plotting import create_plot, create_streak_plot, draw
 from common.stats_card import create_stats_card
 
 
@@ -174,7 +174,8 @@ class Stats(commands.Cog):
                 ),
             ]
 
-        plot_image = create_plot(
+        plot_image = await draw(
+            create_plot,
             mmr_history,
             season=season,
             player_name=player["name"],
@@ -352,7 +353,8 @@ class Stats(commands.Cog):
         # Cells in the visual strip that belong to the active streak
         strip_streak_count = min(cur_count, len(last_n))
 
-        plot_image = create_streak_plot(
+        plot_image = await draw(
+            create_streak_plot,
             events=last_n,
             current_streak_count=strip_streak_count,
             season=season,
