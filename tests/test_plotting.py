@@ -6,11 +6,11 @@ import time
 
 import pytest
 
-from common import game_config as cfg
 from common import plotting
+from conftest import MODE
 
 PNG = b"\x89PNG\r\n\x1a\n"
-COMMON = {"season": 4, "game_mode": cfg.DEFAULT_GAME_MODE}
+COMMON = {"season": 4, "game_mode": MODE}
 PLAYER = {"player_name": "Player", "country_code": "JP"}
 ROW = {
     "n": 5, "win_rate": 50.0, "avg_delta": 3.0, "total": 15, "avg_rank": 4.0,

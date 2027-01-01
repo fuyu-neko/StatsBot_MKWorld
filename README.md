@@ -36,6 +36,14 @@ Players can be looked up by **lounge name**, **Discord ID**, **MKC ID**, or **Fr
 | `/wd` | Show matches played and net MMR per week |
 | `/md` | Show matches played and net MMR per month |
 
+**Channel settings** (changes require the Manage Channels permission)
+
+| Command | Description |
+|---|---|
+| `/channel_game set` | Set the game that commands use in this channel |
+| `/channel_game show` | Show the game that commands use in this channel |
+| `/channel_game reset` | Remove the setting of this channel |
+
 **Staff commands** (require the role configured by `Mods_Role_ID`)
 
 | Command | Description |
@@ -77,7 +85,6 @@ uv run src/main.py
 Create a `.env` file in the project root with the following:
 
 ```env
-GAME=mkworld
 ENVIRONMENT=staging
 DISCORD_BOT_TOKEN_STAGING=your_discord_bot_token_for_staging
 DISCORD_BOT_TOKEN_PRODUCTION=your_discord_bot_token_for_production
@@ -91,11 +98,11 @@ Mods_Role_ID=your_mod_role_id
 
 | Variable | Description |
 |---|---|
-| `GAME` | Which lounge this process serves: `mkworld` or `mk8dx` (default: `mkworld`) |
 | `ENVIRONMENT` | Selects which token to use: `staging` or `production` |
 | `DISCORD_BOT_TOKEN_STAGING` | Discord bot token used when `ENVIRONMENT=staging` |
 | `DISCORD_BOT_TOKEN_PRODUCTION` | Discord bot token used when `ENVIRONMENT=production` |
-| `CURRENT_SEASON_MKWORLD`, `CURRENT_SEASON_MK8DX` | Current season number of each lounge (MK8DX is supported from season 4). `CURRENT_SEASON` still works for the lounge selected by `GAME` |
+| `CURRENT_SEASON_MKWORLD`, `CURRENT_SEASON_MK8DX` | Current season number of each lounge (optional; each release has a default) |
+| `DATABASE_PATH` | Where the settings of the channels are stored (default: `data/settings.db`) |
 | `WEBSITE_URL` | MKCentral Lounge API base URL |
 | `MKCentral_Site_URL` | MKCentral website URL |
 | `DEBUG_MODE` | Enable debug logging (`True`/`False`) |
@@ -104,7 +111,7 @@ Mods_Role_ID=your_mod_role_id
 
 ### Docker
 
-The image does not contain `.env`; it is passed in when the container starts.
+The image does not contain `.env`; it is passed in when the container starts. The settings of the channels are kept in `./data`, so keep that folder when you move or update the bot.
 
 ```bash
 # Docker Compose (run again after editing .env or updating the code)
@@ -114,7 +121,8 @@ docker compose up -d --build
 docker build -t statsbot .
 docker rm -f statsbot 2>/dev/null
 docker run -d --name statsbot --restart unless-stopped \
-  --mount type=bind,src="$PWD/.env",dst=/app/.env,readonly statsbot
+  --mount type=bind,src="$PWD/.env",dst=/app/.env,readonly \
+  -v "$PWD/data:/app/data" statsbot
 ```
 
 Prefer the mount over `docker run --env-file`, which keeps the quotes around values and breaks the token.
@@ -175,6 +183,14 @@ This project is licensed under the [MIT License](LICENSE).
 | `/wd` | 週ごとの試合数と MMR 増減を表示 |
 | `/md` | 月ごとの試合数と MMR 増減を表示 |
 
+**チャンネルの設定**（変更には「チャンネルの管理」権限が必要）
+
+| コマンド | 説明 |
+|---|---|
+| `/channel_game set` | このチャンネルでコマンドが使うゲームを設定 |
+| `/channel_game show` | このチャンネルでコマンドが使うゲームを表示 |
+| `/channel_game reset` | このチャンネルの設定を解除 |
+
 **スタッフコマンド**（`Mods_Role_ID` で指定したロールが必要）
 
 | コマンド | 説明 |
@@ -216,7 +232,6 @@ uv run src/main.py
 プロジェクトルートに `.env` ファイルを作成し、以下の値を設定してください。
 
 ```env
-GAME=mkworld
 ENVIRONMENT=staging
 DISCORD_BOT_TOKEN_STAGING=your_discord_bot_token_for_staging
 DISCORD_BOT_TOKEN_PRODUCTION=your_discord_bot_token_for_production
@@ -230,11 +245,11 @@ Mods_Role_ID=your_mod_role_id
 
 | 変数名 | 説明 |
 |---|---|
-| `GAME` | このプロセスが担当するラウンジ: `mkworld` または `mk8dx`（デフォルト: `mkworld`） |
 | `ENVIRONMENT` | 使用するトークンを選択（`staging` または `production`） |
 | `DISCORD_BOT_TOKEN_STAGING` | `ENVIRONMENT=staging` のときに使用される Discord Bot トークン |
 | `DISCORD_BOT_TOKEN_PRODUCTION` | `ENVIRONMENT=production` のときに使用される Discord Bot トークン |
-| `CURRENT_SEASON_MKWORLD`, `CURRENT_SEASON_MK8DX` | 各ラウンジの現在のシーズン番号（MK8DX はシーズン 4 以降に対応）。`GAME` で選んだラウンジには、従来の `CURRENT_SEASON` も使える |
+| `CURRENT_SEASON_MKWORLD`, `CURRENT_SEASON_MK8DX` | 各ラウンジの現在のシーズン番号（省略可。リリースごとに既定値あり） |
+| `DATABASE_PATH` | チャンネルの設定の保存先（デフォルト: `data/settings.db`） |
 | `WEBSITE_URL` | MKCentral Lounge API のベース URL |
 | `MKCentral_Site_URL` | MKCentral ウェブサイトの URL |
 | `DEBUG_MODE` | デバッグログの有効化（`True`/`False`） |
@@ -243,7 +258,7 @@ Mods_Role_ID=your_mod_role_id
 
 ### Docker
 
-イメージに `.env` は含まれず、コンテナの起動時に渡します。
+イメージに `.env` は含まれず、コンテナの起動時に渡します。チャンネルの設定は `./data` に保存されるため、Bot の移動や更新の際もこのフォルダを残してください。
 
 ```bash
 # Docker Compose を使う場合（.env の編集後やコードの更新後も同じコマンド）
@@ -253,7 +268,8 @@ docker compose up -d --build
 docker build -t statsbot .
 docker rm -f statsbot 2>/dev/null
 docker run -d --name statsbot --restart unless-stopped \
-  --mount type=bind,src="$PWD/.env",dst=/app/.env,readonly statsbot
+  --mount type=bind,src="$PWD/.env",dst=/app/.env,readonly \
+  -v "$PWD/data:/app/data" statsbot
 ```
 
 `docker run --env-file` は値を囲む引用符も残してしまい、トークンが正しく読めないため、上記のマウントを使ってください。

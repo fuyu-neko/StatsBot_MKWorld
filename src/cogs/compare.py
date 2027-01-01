@@ -7,6 +7,7 @@ from discord.ext import commands
 
 import common.data_handler as data_handler
 from common import game_config as cfg
+from common.channel_settings import resolve_mode
 from common.command_options import (
     CARD,
     CLASSIC,
@@ -53,9 +54,10 @@ class Compare(commands.Cog):
         name1: str,
         name2: str | None = None,
         season: int | None = None,
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        game_mode: str | None = None,
         style: str = CLASSIC,
     ):
+        game_mode = resolve_mode(interaction, game_mode)
         season = cfg.resolve_season(season, game_mode)
         if await reject_unsupported_season(interaction, season, game_mode):
             return
@@ -249,8 +251,9 @@ class Compare(commands.Cog):
         name1: str,
         name2: str | None = None,
         season: int | None = None,
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        game_mode: str | None = None,
     ):
+        game_mode = resolve_mode(interaction, game_mode)
         season = cfg.resolve_season(season, game_mode)
         if await reject_unsupported_season(interaction, season, game_mode):
             return

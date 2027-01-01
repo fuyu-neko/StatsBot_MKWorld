@@ -8,8 +8,7 @@ from discord import app_commands
 
 from API import get_lounge as api
 from common import game_config as cfg
-
-MODE = cfg.DEFAULT_GAME_MODE
+from conftest import MODE
 
 
 def call(monkeypatch, handler, request):

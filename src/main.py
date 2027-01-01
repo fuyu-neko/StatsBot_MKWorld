@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import sqlite3
 
 import discord
 from discord import app_commands
@@ -9,6 +10,7 @@ from dotenv import load_dotenv
 
 from API import get_lounge
 from API.get_lounge import LoungeAPIError
+from common import channel_settings
 from common import game_config as cfg
 
 load_dotenv()
@@ -27,6 +29,7 @@ cogs = [
     "cogs.matches",
     "cogs.mmr",
     "cogs.profile",
+    "cogs.settings",
     "cogs.staff",
     "cogs.stats",
 ]
@@ -64,6 +67,9 @@ async def on_app_command_error(
 ):
     if isinstance(error, app_commands.MissingAnyRole):
         msg = "You don't have the required role to execute this command."
+    elif isinstance(error, app_commands.MissingPermissions):
+        permissions = ", ".join(error.missing_permissions).replace("_", " ")
+        msg = f"You need this permission to use the command: {permissions}."
     elif isinstance(error, app_commands.NoPrivateMessage):
         msg = "This command cannot be used in private messages."
     elif isinstance(error, app_commands.CheckFailure):
@@ -96,14 +102,20 @@ def get_bot_token() -> str:
     token = os.getenv(token_key)
     if not token:
         raise RuntimeError(f"{token_key} is not set in environment")
-    season = cfg.current_season(cfg.DEFAULT_GAME_MODE)
-    logging.info(
-        f"Starting {cfg.DISPLAY_NAME} bot in {env.upper()} mode, season {season}"
+    seasons = ", ".join(
+        f"{cfg.display_name(mode)} season {cfg.current_season(mode)}"
+        for mode in ("24p", "mk8dx")
     )
+    logging.info(f"Starting bot in {env.upper()} mode ({seasons})")
     return token
 
 
 async def main():
+    try:
+        channel_settings.load()
+    except (OSError, sqlite3.Error):
+        # The commands still work, only with the default game everywhere.
+        logging.exception("Could not load the channel settings")
     async with bot:
         for extension in cogs:
             await bot.load_extension(extension)

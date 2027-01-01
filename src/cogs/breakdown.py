@@ -8,6 +8,7 @@ from discord.ext import commands
 import common.constants as constants
 import common.data_handler as data_handler
 from common import game_config as cfg
+from common.channel_settings import resolve_mode
 from common.command_options import game_mode_option, reject_unsupported_season
 from common.formats import FORMAT_ORDER, derive_format, player_heading
 from common.plotting import (
@@ -39,9 +40,7 @@ class Breakdown(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @app_commands.command(
-        name="tiers", description=f"Show {cfg.DISPLAY_NAME} Player Performance by Tier"
-    )
+    @app_commands.command(name="tiers", description="Show Player Performance by Tier")
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
         season="Season number (default: current season)",
@@ -52,8 +51,9 @@ class Breakdown(commands.Cog):
         interaction: discord.Interaction,
         name: str | None = None,
         season: int | None = None,
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        game_mode: str | None = None,
     ):
+        game_mode = resolve_mode(interaction, game_mode)
         season = cfg.resolve_season(season, game_mode)
         if await reject_unsupported_season(interaction, season, game_mode):
             return
@@ -194,9 +194,7 @@ class Breakdown(commands.Cog):
 
         await interaction.followup.send(embed=embed, file=file)
 
-    @app_commands.command(
-        name="fs", description=f"Show {cfg.DISPLAY_NAME} Player Performance by Format"
-    )
+    @app_commands.command(name="fs", description="Show Player Performance by Format")
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
         season="Season number (default: current season)",
@@ -207,8 +205,9 @@ class Breakdown(commands.Cog):
         interaction: discord.Interaction,
         name: str | None = None,
         season: int | None = None,
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        game_mode: str | None = None,
     ):
+        game_mode = resolve_mode(interaction, game_mode)
         season = cfg.resolve_season(season, game_mode)
         if await reject_unsupported_season(interaction, season, game_mode):
             return
@@ -349,9 +348,7 @@ class Breakdown(commands.Cog):
 
         await interaction.followup.send(embed=embed, file=file)
 
-    @app_commands.command(
-        name="scores", description=f"Show {cfg.DISPLAY_NAME} Player Score Breakdown"
-    )
+    @app_commands.command(name="scores", description="Show Player Score Breakdown")
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
         season="Season number (default: current season)",
@@ -372,11 +369,12 @@ class Breakdown(commands.Cog):
         interaction: discord.Interaction,
         name: str | None = None,
         season: int | None = None,
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        game_mode: str | None = None,
         tier: str | None = None,
         last: int | None = None,
         show_partner_scores: str | None = "no",
     ):
+        game_mode = resolve_mode(interaction, game_mode)
         season = cfg.resolve_season(season, game_mode)
         if await reject_unsupported_season(interaction, season, game_mode):
             return

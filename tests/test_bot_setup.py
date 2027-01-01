@@ -6,8 +6,7 @@ import discord
 import pytest
 from discord.ext import commands
 
-from common import game_config as cfg
-from main import cogs
+from main import StatsBot, cogs
 
 STATS_COMMANDS = {
     "averagemmr", "calc", "dd", "fc", "fs", "h2h", "lastmatch", "md", "mmr",
@@ -29,12 +28,28 @@ def payloads() -> dict[str, dict]:
 
 
 def test_all_commands_are_registered(payloads):
-    assert set(payloads) == STATS_COMMANDS | {"data"}
+    assert set(payloads) == STATS_COMMANDS | {"data", "channel_game"}
 
 
-def test_game_mode_option_only_appears_when_there_is_a_choice(payloads):
-    options = {option["name"]: option for option in payloads["stats"]["options"]}
-    assert ("game_mode" in options) == cfg.HAS_GAME_MODE_CHOICE
-    if cfg.HAS_GAME_MODE_CHOICE:
-        choices = [choice["value"] for choice in options["game_mode"]["choices"]]
-        assert choices == ["24p", "12p"]
+def test_every_game_can_be_chosen(payloads):
+    modes = {}
+    for name, payload in payloads.items():
+        for option in payload["options"]:
+            if option["name"] == "game_mode":
+                modes[name] = [(c["name"], c["value"]) for c in option["choices"]]
+                assert not option.get("required")
+    assert len(modes) == 14
+    for choices in modes.values():
+        assert choices == [
+            ("MKWorld 24p", "24p"),
+            ("MKWorld 12p", "12p"),
+            ("MK8DX", "mk8dx"),
+        ]
+
+
+def test_the_bot_only_receives_what_slash_commands_need():
+    assert [name for name, enabled in StatsBot().intents if enabled] == ["guilds"]
+
+
+def test_descriptions_fit_both_games(payloads):
+    assert not [n for n, p in payloads.items() if "MKWorld" in p["description"]]

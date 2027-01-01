@@ -10,6 +10,7 @@ from discord.ext import commands
 import API.get_lounge as api
 import common.data_handler as data_handler
 from common import game_config as cfg
+from common.channel_settings import resolve_mode
 from common.calculation import MmrDataError, calc_mmr_deltas
 from common.command_options import game_mode_option
 from common.predict import parse_room, predict_deltas
@@ -21,13 +22,13 @@ class Matches(commands.Cog):
 
     @app_commands.command(
         name="lastmatch",
-        description=f"Show {cfg.DISPLAY_NAME} Player Last Verified Match",
+        description="Show Player Last Verified Match",
     )
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
     )
     @game_mode_option(
-        description="Game mode (default: most recent across both 12p and 24p)"
+        description="Game mode (default: most recent across the modes of the game)"
     )
     async def lastmatch(
         self,
@@ -39,7 +40,11 @@ class Matches(commands.Cog):
         if name is None:
             name = str(interaction.user.id)
 
-        modes = [game_mode] if game_mode is not None else list(cfg.GAME_MODES)
+        modes = (
+            [game_mode]
+            if game_mode is not None
+            else cfg.modes_of_same_game(resolve_mode(interaction, None))
+        )
 
         candidates = []
         player_name_for_error = name
@@ -72,7 +77,9 @@ class Matches(commands.Cog):
             key=lambda c: datetime.fromisoformat(c[2]["createdOn"]),
         )
 
-        page_url = os.getenv("WEBSITE_URL") + f"/TableDetails/{last_event['changeId']}"
+        page_url = cfg.table_url(
+            table_details["id"], cfg.mode_from_api(table_details.get("game"))
+        )
 
         embed = discord.Embed(
             title=f"Table ID: {last_event['changeId']}", url=page_url, colour=0x1DA3DD
@@ -124,9 +131,7 @@ class Matches(commands.Cog):
         )
         await interaction.followup.send(embed=embed)
 
-    @app_commands.command(
-        name="table", description=f"Show {cfg.DISPLAY_NAME} Match Details"
-    )
+    @app_commands.command(name="table", description="Show Match Details")
     @app_commands.describe(table_id="Table ID")
     async def table(self, interaction: discord.Interaction, table_id: str):
         await interaction.response.defer()
@@ -135,7 +140,7 @@ class Matches(commands.Cog):
             await interaction.followup.send("Table not found!", ephemeral=True)
             return
 
-        page_url = os.getenv("WEBSITE_URL") + f"/TableDetails/{table_id}"
+        page_url = cfg.table_url(table_id, cfg.mode_from_api(table_details.get("game")))
         embed = discord.Embed(
             title=f"Table ID: {table_id}", url=page_url, colour=0x1DA3DD
         )
@@ -290,7 +295,10 @@ class Matches(commands.Cog):
         players_per_team = len(teams[0]["names"])
         num_players = num_teams * players_per_team
 
-        modes = {cfg.num_players(mode): mode for mode in cfg.GAME_MODES}
+        # A room does not say its game, so use the one of the channel if it fits.
+        modes = {24: "24p", 12: "12p"}
+        channel_mode = resolve_mode(interaction, None)
+        modes[cfg.num_players(channel_mode)] = channel_mode
         if num_players not in modes:
             expected = "- or ".join(str(size) for size in sorted(modes))
             await interaction.followup.send(

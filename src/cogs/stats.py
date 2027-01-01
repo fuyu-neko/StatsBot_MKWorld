@@ -9,6 +9,7 @@ from discord.ext import commands
 import common.constants as constants
 import common.data_handler as data_handler
 from common import game_config as cfg
+from common.channel_settings import resolve_mode
 from common.command_options import (
     CARD,
     CLASSIC,
@@ -43,9 +44,7 @@ class Stats(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @app_commands.command(
-        name="stats", description=f"Show {cfg.DISPLAY_NAME} Player Stats"
-    )
+    @app_commands.command(name="stats", description="Show Player Stats")
     @app_commands.describe(
         name="Lounge name, discord ids, mkc ids (optional)",
         season="Season number (default: current season)",
@@ -58,10 +57,11 @@ class Stats(commands.Cog):
         interaction: discord.Interaction,
         name: str | None = None,
         season: int | None = None,
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        game_mode: str | None = None,
         last: int | None = None,
         style: str = CLASSIC,
     ):
+        game_mode = resolve_mode(interaction, game_mode)
         season = cfg.resolve_season(season, game_mode)
         if await reject_unsupported_season(interaction, season, game_mode):
             return
@@ -201,9 +201,7 @@ class Stats(commands.Cog):
 
         await interaction.followup.send(embed=embed, file=file)
 
-    @app_commands.command(
-        name="streak", description=f"Show {cfg.DISPLAY_NAME} Player Win/Loss Streaks"
-    )
+    @app_commands.command(name="streak", description="Show Player Win/Loss Streaks")
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
         season="Season number (default: current season)",
@@ -214,8 +212,9 @@ class Stats(commands.Cog):
         interaction: discord.Interaction,
         name: str | None = None,
         season: int | None = None,
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        game_mode: str | None = None,
     ):
+        game_mode = resolve_mode(interaction, game_mode)
         season = cfg.resolve_season(season, game_mode)
         if await reject_unsupported_season(interaction, season, game_mode):
             return

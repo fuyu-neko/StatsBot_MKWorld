@@ -28,5 +28,8 @@ Thumbs.db
 # env
 .env
 
+# Channel settings
+/data/
+
 docs/summaries/
 docs/deployment.md

@@ -7,6 +7,7 @@ from discord.ext import commands
 import common.constants as constants
 import common.data_handler as data_handler
 from common import game_config as cfg
+from common.channel_settings import resolve_mode
 from common.command_options import game_mode_option, reject_unsupported_season
 
 
@@ -14,7 +15,7 @@ class MMR(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @app_commands.command(name="mmr", description=f"Show {cfg.DISPLAY_NAME} Player MMR")
+    @app_commands.command(name="mmr", description="Show Player MMR")
     @app_commands.describe(
         names="comma-separated list of player names, discord ids, mkc ids (optional)",
         season="Season number (default: current season)",
@@ -25,8 +26,9 @@ class MMR(commands.Cog):
         interaction: discord.Interaction,
         names: str | None = None,
         season: int | None = None,
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        game_mode: str | None = None,
     ):
+        game_mode = resolve_mode(interaction, game_mode)
         season = cfg.resolve_season(season, game_mode)
         if await reject_unsupported_season(interaction, season, game_mode):
             return
@@ -94,7 +96,7 @@ class MMR(commands.Cog):
 
     @app_commands.command(
         name="averagemmr",
-        description=f"Show {cfg.DISPLAY_NAME} Player Average MMR",
+        description="Show Player Average MMR",
     )
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
@@ -106,13 +108,13 @@ class MMR(commands.Cog):
         interaction: discord.Interaction,
         name: str | None = None,
         season: int | None = None,
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        game_mode: str | None = None,
     ):
         await self._show_mmr(interaction, name, season, game_mode, "average")
 
     @app_commands.command(
         name="peakmmr",
-        description=f"Show {cfg.DISPLAY_NAME} Player Peak MMR",
+        description="Show Player Peak MMR",
     )
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
@@ -124,7 +126,7 @@ class MMR(commands.Cog):
         interaction: discord.Interaction,
         name: str | None = None,
         season: int | None = None,
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        game_mode: str | None = None,
     ):
         await self._show_mmr(interaction, name, season, game_mode, "peak")
 
@@ -136,6 +138,7 @@ class MMR(commands.Cog):
         game_mode: str | None,
         type: str,
     ):
+        game_mode = resolve_mode(interaction, game_mode)
         season = cfg.resolve_season(season, game_mode)
         if await reject_unsupported_season(interaction, season, game_mode):
             return

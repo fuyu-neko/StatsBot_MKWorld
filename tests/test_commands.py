@@ -19,9 +19,9 @@ from cogs.staff import Staff
 from cogs.stats import Stats
 from common import checks, data_handler
 from common import game_config as cfg
+from conftest import CHANNEL_ID, MODE
 
 SEASON = 4
-MODE = cfg.DEFAULT_GAME_MODE
 NUM_TEAMS = 2
 CALLER_ID = 123456789012345678
 
@@ -99,6 +99,7 @@ PLAYERS = {
 def table(table_id, verified=True):
     result = {
         "id": table_id,
+        "game": cfg.api_game(MODE),
         "format": "6v6",
         "tier": "A",
         "numPlayers": 12,
@@ -133,6 +134,8 @@ class FakeInteraction:
     def __init__(self):
         FakeInteraction.current = self
         self.user = SimpleNamespace(id=CALLER_ID)
+        self.channel_id = CHANNEL_ID
+        self.channel = SimpleNamespace(id=CHANNEL_ID)
         self.sent = []
         self.deferred = False
         self.response = SimpleNamespace(

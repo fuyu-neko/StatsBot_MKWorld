@@ -1,8 +1,7 @@
 """Settings of both lounges.
 
 A game mode ("24p", "12p" or "mk8dx") is what a command works on, and everything
-that differs between the lounges is looked up from it. ``GAME`` only decides
-which modes this process offers and which one is used by default.
+that differs between the lounges is looked up from it.
 """
 
 import os
@@ -16,29 +15,17 @@ MK8DX = "mk8dx"
 
 _DISPLAY_NAMES = {MKWORLD: "MKWorld", MK8DX: "MK8DX"}
 
-# The first mode of a game is its default.
+# Used when the environment does not set CURRENT_SEASON_MKWORLD / _MK8DX
+_CURRENT_SEASONS = {MKWORLD: 4, MK8DX: 16}
+
 _MODES = {
     "24p": {"game": MKWORLD, "api": "mkworld24p", "players": 24},
     "12p": {"game": MKWORLD, "api": "mkworld12p", "players": 12},
     "mk8dx": {"game": MK8DX, "api": "mk8dx", "players": 12},
 }
 
-
-def _resolve_game() -> str:
-    game = os.getenv("GAME", MKWORLD).strip().lower()
-    if game not in _DISPLAY_NAMES:
-        raise RuntimeError(
-            f"GAME must be one of {', '.join(sorted(_DISPLAY_NAMES))}, got '{game}'"
-        )
-    return game
-
-
-GAME = _resolve_game()
-
-DISPLAY_NAME: str = _DISPLAY_NAMES[GAME]
-GAME_MODES: tuple[str, ...] = tuple(m for m, s in _MODES.items() if s["game"] == GAME)
-DEFAULT_GAME_MODE: str = GAME_MODES[0]
-HAS_GAME_MODE_CHOICE: bool = len(GAME_MODES) > 1
+GAME_MODES: tuple[str, ...] = tuple(_MODES)
+DEFAULT_GAME_MODE = "24p"
 
 SITE_URL: str = os.getenv("WEBSITE_URL", "https://lounge.mkcentral.com").rstrip("/")
 
@@ -68,16 +55,12 @@ def mode_from_api(api_name: str | None) -> str:
 
 
 def current_season(game_mode: str) -> int:
-    """``CURRENT_SEASON_MKWORLD`` or ``CURRENT_SEASON_MK8DX``.
-
-    ``CURRENT_SEASON`` is the fallback for the game selected by ``GAME``.
-    """
     game = game_of(game_mode)
-    key = f"CURRENT_SEASON_{game.upper()}"
-    season = os.getenv(key) or (os.getenv("CURRENT_SEASON") if game == GAME else None)
-    if not season:
-        raise RuntimeError(f"{key} is not set in environment")
-    return int(season)
+    season = os.getenv(f"CURRENT_SEASON_{game.upper()}")
+    if not season and game == MKWORLD:
+        # The name of the setting before one bot served both games
+        season = os.getenv("CURRENT_SEASON")
+    return int(season) if season else _CURRENT_SEASONS[game]
 
 
 def resolve_season(season: int | None, game_mode: str) -> int:
@@ -101,6 +84,17 @@ def label(game_mode: str) -> str:
     if game_of(game_mode) == MKWORLD:
         return f"{display_name(game_mode)}{game_mode.upper()}"
     return display_name(game_mode)
+
+
+def choice_name(game_mode: str) -> str:
+    """ "MKWorld 24p" or "MK8DX", as shown in the options."""
+    if game_of(game_mode) == MKWORLD:
+        return f"{display_name(game_mode)} {game_mode}"
+    return display_name(game_mode)
+
+
+def modes_of_same_game(game_mode: str) -> list[str]:
+    return [mode for mode in GAME_MODES if game_of(mode) == game_of(game_mode)]
 
 
 def short_label(game_mode: str) -> str:

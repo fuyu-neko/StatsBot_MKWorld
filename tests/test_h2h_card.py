@@ -164,8 +164,7 @@ def test_every_rank_can_be_crossed_in_one_season():
 
 
 def test_title_names_the_mode_or_the_game():
-    mode = MODE if cfg.HAS_GAME_MODE_CHOICE else "MK8DX"
-    assert card().title == f"Season {SEASON} · {mode}"
+    assert card().title == f"Season {SEASON} · {cfg.short_label(MODE)}"
 
 
 @pytest.mark.parametrize(

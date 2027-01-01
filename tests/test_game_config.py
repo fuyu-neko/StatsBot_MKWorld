@@ -1,4 +1,4 @@
-"""Every game mode works in one process, whatever ``GAME`` is set to."""
+"""Every game mode works in one process."""
 
 import pytest
 
@@ -60,14 +60,13 @@ def test_each_game_has_its_own_current_season(monkeypatch):
     assert cfg.resolve_season(0, "24p") == 0
 
 
-def test_current_season_is_only_a_fallback_for_the_selected_game(monkeypatch):
+def test_current_season_without_settings(monkeypatch):
+    for name in ("", "_MKWORLD", "_MK8DX"):
+        monkeypatch.delenv(f"CURRENT_SEASON{name}", raising=False)
+    assert [cfg.current_season(mode) for mode in MODES] == [4, 4, 16]
+    # The setting of the World bot before it served both games
     monkeypatch.setenv("CURRENT_SEASON", "9")
-    for game in ("MKWORLD", "MK8DX"):
-        monkeypatch.delenv(f"CURRENT_SEASON_{game}", raising=False)
-    assert cfg.current_season(cfg.DEFAULT_GAME_MODE) == 9
-    other = next(mode for mode in MODES if cfg.game_of(mode) != cfg.GAME)
-    with pytest.raises(RuntimeError, match="CURRENT_SEASON_MK"):
-        cfg.current_season(other)
+    assert [cfg.current_season(mode) for mode in MODES] == [9, 9, 16]
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -114,9 +113,10 @@ def test_card_names_the_game():
 
 
 @pytest.mark.parametrize("mode", MODES)
-def test_calc_links_to_the_game_of_the_table(monkeypatch, mode):
+@pytest.mark.parametrize("command", ["calc", "table"])
+def test_links_lead_to_the_game_of_the_table(monkeypatch, mode, command):
     async def fetch_table(table_id):
         return {**table(200, verified=False), "game": cfg.api_game(mode)}
 
     monkeypatch.setattr(matches.api, "fetch_table", fetch_table)
-    assert run("calc", table_id="200").embed.url == cfg.table_url(200, mode)
+    assert run(command, table_id="200").embed.url == cfg.table_url(200, mode)

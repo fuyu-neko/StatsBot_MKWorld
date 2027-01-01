@@ -9,6 +9,7 @@ from discord.ext import commands
 import common.constants as constants
 import common.data_handler as data_handler
 from common import game_config as cfg
+from common.channel_settings import resolve_mode
 from common.command_options import game_mode_option, reject_unsupported_season
 from common.formats import player_heading
 
@@ -69,7 +70,7 @@ class Activity(commands.Cog):
 
     @app_commands.command(
         name="dd",
-        description=f"Show {cfg.DISPLAY_NAME} events played per day (last 14 days)",
+        description="Show events played per day (last 14 days)",
     )
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
@@ -82,7 +83,7 @@ class Activity(commands.Cog):
         interaction: discord.Interaction,
         name: str | None = None,
         season: int | None = None,
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        game_mode: str | None = None,
         timezone: str | None = "UTC",
     ):
         await self._activity_histogram(
@@ -91,7 +92,7 @@ class Activity(commands.Cog):
 
     @app_commands.command(
         name="wd",
-        description=f"Show {cfg.DISPLAY_NAME} events played per week (this season)",
+        description="Show events played per week (this season)",
     )
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
@@ -104,7 +105,7 @@ class Activity(commands.Cog):
         interaction: discord.Interaction,
         name: str | None = None,
         season: int | None = None,
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        game_mode: str | None = None,
         timezone: str | None = "UTC",
     ):
         await self._activity_histogram(
@@ -113,7 +114,7 @@ class Activity(commands.Cog):
 
     @app_commands.command(
         name="md",
-        description=f"Show {cfg.DISPLAY_NAME} events played per month (this season)",
+        description="Show events played per month (this season)",
     )
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
@@ -126,7 +127,7 @@ class Activity(commands.Cog):
         interaction: discord.Interaction,
         name: str | None = None,
         season: int | None = None,
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        game_mode: str | None = None,
         timezone: str | None = "UTC",
     ):
         await self._activity_histogram(
@@ -142,6 +143,7 @@ class Activity(commands.Cog):
         timezone: str | None,
         period: str,
     ):
+        game_mode = resolve_mode(interaction, game_mode)
         season = cfg.resolve_season(season, game_mode)
         if await reject_unsupported_season(interaction, season, game_mode):
             return

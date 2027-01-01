@@ -1,6 +1,3 @@
-import functools
-import inspect
-
 import discord
 from discord import app_commands
 
@@ -25,38 +22,18 @@ def style_option(func):
     )(func)
 
 
+GAME_MODE_CHOICES = [
+    app_commands.Choice(name=cfg.choice_name(mode), value=mode)
+    for mode in cfg.GAME_MODES
+]
+
+
 def game_mode_option(func=None, *, description: str | None = None):
     def decorator(inner):
-        if cfg.HAS_GAME_MODE_CHOICE:
-            inner = app_commands.describe(
-                game_mode=description or f"Game mode (default: {cfg.DEFAULT_GAME_MODE})"
-            )(inner)
-            return app_commands.choices(
-                game_mode=[
-                    app_commands.Choice(name=mode, value=mode)
-                    for mode in cfg.GAME_MODES
-                ]
-            )(inner)
-
-        @functools.wraps(inner)
-        async def wrapper(*args, **kwargs):
-            kwargs.setdefault("game_mode", cfg.DEFAULT_GAME_MODE)
-            return await inner(*args, **kwargs)
-
-        signature = inspect.signature(inner)
-        wrapper.__signature__ = signature.replace(
-            parameters=[
-                param
-                for name, param in signature.parameters.items()
-                if name != "game_mode"
-            ]
-        )
-        wrapper.__annotations__ = {
-            name: annotation
-            for name, annotation in inner.__annotations__.items()
-            if name != "game_mode"
-        }
-        return wrapper
+        inner = app_commands.describe(
+            game_mode=description or "Game mode (default: the setting of this channel)"
+        )(inner)
+        return app_commands.choices(game_mode=GAME_MODE_CHOICES)(inner)
 
     return decorator(func) if func is not None else decorator
 
