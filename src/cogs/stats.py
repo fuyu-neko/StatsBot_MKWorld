@@ -16,6 +16,7 @@ from common.command_options import (
     reject_unsupported_season,
     style_option,
 )
+from common.formats import decimal_or_na, player_heading
 from common.plotting import create_plot, create_streak_plot
 from common.stats_card import create_stats_card
 
@@ -160,8 +161,11 @@ class Stats(commands.Cog):
                 ("Avg. Score", f"{player['averageScore']:.1f}"),
                 ("Avg. Score Last10", f"{player['averageLastTen']:.1f}"),
                 ("Largest Gain", str(player.get("largestGain", "N/A"))),
-                ("Avg. Score (No SQ)", f"{player['noSQAverageScore']:.1f}"),
-                ("Avg. Score Last10 (No SQ)", f"{player['noSQAverageLastTen']:.1f}"),
+                ("Avg. Score (No SQ)", decimal_or_na(player.get("noSQAverageScore"))),
+                (
+                    "Avg. Score Last10 (No SQ)",
+                    decimal_or_na(player.get("noSQAverageLastTen")),
+                ),
                 (
                     "Partner Avg.",
                     f"{player['partnerAverage']:.1f}"
@@ -181,7 +185,7 @@ class Stats(commands.Cog):
         embed = discord.Embed(
             title=f"S{season} Stats{title_suffix} - {cfg.label(game_mode)}",
             url=cfg.player_url(player["playerId"], game_mode),
-            description=f"### {player['name']} [{player['countryCode']}]",
+            description=player_heading(player),
             colour=int(f"0x{rank_data['color'][1:]}", 16),
             timestamp=dt.datetime.now(dt.UTC),
         )
@@ -364,7 +368,7 @@ class Stats(commands.Cog):
         embed = discord.Embed(
             title=f"S{season} Streaks - {cfg.label(game_mode)}",
             url=cfg.player_url(player["playerId"], game_mode),
-            description=f"### {player['name']}{mmr_suffix} [{player['countryCode']}]",
+            description=player_heading(player, mmr_suffix),
             colour=int(f"0x{rank_data['color'][1:]}", 16),
             timestamp=dt.datetime.now(dt.UTC),
         )

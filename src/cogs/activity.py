@@ -10,6 +10,7 @@ import common.constants as constants
 import common.data_handler as data_handler
 from common import game_config as cfg
 from common.command_options import game_mode_option, reject_unsupported_season
+from common.formats import player_heading
 
 # Common timezone abbreviations routed to IANA zones so DST is automatic.
 # Ambiguous picks: CST -> US Central, IST -> India.
@@ -238,7 +239,7 @@ class Activity(commands.Cog):
         embed = discord.Embed(
             title=title,
             url=cfg.player_url(player["playerId"], game_mode),
-            description=f"### {player['name']} [{player['countryCode']}]{mmr_part}",
+            description=player_heading(player) + mmr_part,
             colour=int(f"0x{rank_data['color'][1:]}", 16),
             timestamp=dt.datetime.now(dt.UTC),
         )

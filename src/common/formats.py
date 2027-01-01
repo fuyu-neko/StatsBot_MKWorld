@@ -15,6 +15,16 @@ _TEAM_SIZE_TO_FORMAT = {size: name for name, size in _FORMAT_TO_TEAM_SIZE.items(
 FORMAT_ORDER = list(_FORMAT_TO_TEAM_SIZE)
 
 
+def player_heading(player: dict, suffix: str = "") -> str:
+    """The name and country above an embed. The country is not always set."""
+    country = player.get("countryCode")
+    return f"### {player['name']}{suffix}" + (f" [{country}]" if country else "")
+
+
+def decimal_or_na(value: float | None) -> str:
+    return "N/A" if value is None else f"{value:.1f}"
+
+
 def derive_format(num_teams: int, game_mode: str) -> str:
     total = cfg.num_players(game_mode)
     if not num_teams or total % num_teams != 0:

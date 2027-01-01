@@ -9,7 +9,7 @@ import common.constants as constants
 import common.data_handler as data_handler
 from common import game_config as cfg
 from common.command_options import game_mode_option, reject_unsupported_season
-from common.formats import FORMAT_ORDER, derive_format
+from common.formats import FORMAT_ORDER, derive_format, player_heading
 from common.plotting import create_formats_plot, create_scores_plot, create_tiers_plot
 
 TIER_ORDER = [
@@ -151,7 +151,7 @@ class Breakdown(commands.Cog):
         embed = discord.Embed(
             title=f"S{season} Tiers - {cfg.label(game_mode)}",
             url=cfg.player_url(player["playerId"], game_mode),
-            description=f"### {player['name']} [{player['countryCode']}]",
+            description=player_heading(player),
             colour=int(f"0x{rank_data['color'][1:]}", 16),
             timestamp=dt.datetime.now(dt.UTC),
         )
@@ -305,7 +305,7 @@ class Breakdown(commands.Cog):
         embed = discord.Embed(
             title=f"S{season} Formats - {cfg.label(game_mode)}",
             url=cfg.player_url(player["playerId"], game_mode),
-            description=f"### {player['name']} [{player['countryCode']}]",
+            description=player_heading(player),
             colour=int(f"0x{rank_data['color'][1:]}", 16),
             timestamp=dt.datetime.now(dt.UTC),
         )
@@ -448,7 +448,7 @@ class Breakdown(commands.Cog):
         embed = discord.Embed(
             title=f"S{season} Scores{title_tier} | {label}",
             url=cfg.player_url(player["playerId"], game_mode),
-            description=f"### {player['name']} [{player['countryCode']}]",
+            description=player_heading(player),
             colour=int(f"0x{rank_data['color'][1:]}", 16),
             timestamp=dt.datetime.now(dt.UTC),
         )

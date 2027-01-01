@@ -490,3 +490,24 @@ def test_lastmatch_skips_deleted_matches(deleted_match):
     deleted_match()
     assert run("lastmatch", name="alice").embed.url == expected
     assert expected.endswith("/103")
+
+
+@pytest.mark.parametrize(
+    "command", ["stats", "streak", "tiers", "fs", "scores", "wd", "md"]
+)
+def test_player_without_a_country(monkeypatch, command):
+    alice = copy.deepcopy(PLAYERS["alice"])
+    del alice["countryCode"]
+    monkeypatch.setitem(PLAYERS, "alice", alice)
+    description = run(command, name="alice").embed.description
+    assert description.startswith("### Alice")
+    assert "[" not in description
+
+
+def test_stats_of_a_player_with_only_sq_matches(monkeypatch):
+    carol = player(3, "Carol", [change(101, 1, 100, 5100, 90, 1, 9)])
+    del carol["noSQAverageScore"], carol["noSQAverageLastTen"]
+    monkeypatch.setitem(PLAYERS, "carol", carol)
+    values = fields(run("stats", name="carol"))
+    assert values["Avg. Score (No SQ)"] == "N/A"
+    assert values["Avg. Score Last10 (No SQ)"] == "N/A"
