@@ -9,6 +9,7 @@ from PIL import Image
 
 import cogs.stats
 from common import constants
+from common import data_handler
 from common import game_config as cfg
 from common.ranks import RANK_DATA, RANK_ORDER
 from common.stats_card import layout, remote
@@ -35,8 +36,8 @@ def alice(**changes):
     return {**copy.deepcopy(PLAYERS["alice"]), **changes}
 
 
-def card(source=None, last=None):
-    return build_card_data(source or alice(), SEASON, MODE, last)
+def card(source=None, **kwargs):
+    return build_card_data(source or alice(), SEASON, MODE, **kwargs)
 
 
 def image_of(message):
@@ -97,8 +98,9 @@ def test_season_values():
     ]
 
 
-def test_last_limits_every_value():
-    data = card(last=2)
+def test_chosen_matches_limit_every_value():
+    events = data_handler.get_table_events(alice())[:2]
+    data = card(events=events, period="Last 2 matches")
     assert (data.events, data.wins, data.losses) == (2, 1, 1)
     assert data.history == [5100, 5020, 5070]
     assert (data.net, data.peak) == (-30, 5070)
@@ -164,7 +166,8 @@ def test_highest_rank_has_no_next_rank():
 )
 @pytest.mark.parametrize("last", [None, 1])
 def test_unusual_players_can_be_drawn(changes, last):
-    data = card(alice(**changes), last)
+    events = data_handler.get_table_events(alice())[:last] if last else None
+    data = card(alice(**changes), events=events, period="Last 1 match")
     assert layout.render(data, 2000).size == (2400, 1350)
 
 
@@ -241,3 +244,21 @@ def test_a_late_peak_does_not_cover_the_rank_names(monkeypatch, above):
     for name, start, end, name_y in names:
         apart = right <= start or end <= left or abs(name_y - y) >= 18
         assert apart, f"the peak covers {name}"
+
+
+def test_a_long_period_does_not_reach_the_mmr_change(monkeypatch):
+    drawn = {}
+    original = layout.Canvas.text
+
+    def text(self, x, y, content, *args, **kwargs):
+        width = original(self, x, y, content, *args, **kwargs)
+        drawn[content] = (x, width)
+        return width
+
+    monkeypatch.setattr(layout.Canvas, "text", text)
+    period = "First 1000 matches · Tier SQ · 12v12 · with " + "W" * 16
+    events = data_handler.get_table_events(alice())
+    layout.render(card(events=events, period=period), 2000)
+    x, width = drawn[period]
+    assert x + width < 1060
+    assert "Overall " not in drawn

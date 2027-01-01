@@ -15,8 +15,10 @@ from cogs.compare import Compare
 from cogs.matches import Matches
 from cogs.mmr import MMR
 from cogs.profile import Profile
+from cogs.rankings import Rankings
 from cogs.staff import Staff
 from cogs.stats import Stats
+from cogs.tables import Tables
 from common import checks, data_handler
 from common import game_config as cfg
 from conftest import CHANNEL_ID, MODE
@@ -114,6 +116,7 @@ def table(table_id, verified=True):
                         "prevMmr": 5000,
                         "newMmr": 5100 - 200 * team,
                         "delta": 100 - 200 * team,
+                        "score": 90 - 10 * team,
                     }
                     for i in range(6)
                 ],
@@ -201,7 +204,9 @@ def fake_api(monkeypatch):
     monkeypatch.setattr(api, "fetch_season_stats", season_stats)
 
 
-COGS = (Activity, Breakdown, Compare, Matches, MMR, Profile, Staff, Stats)
+COGS = (
+    Activity, Breakdown, Compare, Matches, MMR, Profile, Rankings, Staff, Stats, Tables
+)  # fmt: skip
 
 
 def run(command_name, /, **kwargs):
@@ -231,6 +236,13 @@ PLAYER_COMMANDS = {
     "namelog": "Namelog for Alice",
     "fc": "Friend Code for Alice",
     "lastmatch": "Table ID: 103",
+    "base": f"S{SEASON} Base MMR - {cfg.label(MODE)}",
+    "rank": f"S{SEASON} Rank - {cfg.label(MODE)}",
+    "events": f"S{SEASON} Events Played - {cfg.label(MODE)}",
+    "strikes": f"Strikes for Alice - {cfg.display_name(MODE)}",
+    "peak": f"S{SEASON} Peak MMR - {cfg.label(MODE)}",
+    "ts": f"S{SEASON} Tiers - {cfg.label(MODE)}",
+    "lm": "Table ID: 103",
 }
 
 
@@ -239,9 +251,11 @@ def test_player_command_defaults_to_the_caller(name, title):
     assert run(name).embed.title == title
 
 
-@pytest.mark.parametrize("name", [n for n in PLAYER_COMMANDS if n != "lastmatch"])
+@pytest.mark.parametrize(
+    "name", [n for n in PLAYER_COMMANDS if n not in ("lastmatch", "lm")]
+)
 def test_unknown_player_is_reported(name):
-    argument = "names" if name == "mmr" else "name"
+    argument = "names" if name in ("mmr", "base", "rank", "events") else "name"
     message = run(name, **{argument: "nobody"})
     assert message.content == "Player 'nobody' not found."
 
@@ -524,9 +538,14 @@ def test_stats_of_a_player_with_only_sq_matches(monkeypatch):
     ("command", "options"),
     [
         *((c, {}) for c in ("stats", "streak", "tiers", "fs", "scores", "wd", "md")),
-        *((c, {}) for c in ("averagemmr", "peakmmr", "namelog", "lastmatch")),
+        *(
+            (c, {})
+            for c in ("averagemmr", "peakmmr", "namelog", "lastmatch", "strikes")
+        ),
         ("stats", {"style": "card"}),
         ("stats", {"last": 2}),
+        ("stats", {"tier": "A", "partner": "bob"}),
+        ("first", {"matches": 2}),
     ],
 )
 def test_commands_do_not_change_the_shared_player(monkeypatch, command, options):

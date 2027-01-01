@@ -113,16 +113,19 @@ def rank_bands(season: int, game_mode: str) -> list[tuple[int, str]]:
 
 
 def build_card_data(
-    player: dict, season: int, game_mode: str, last: int | None = None
+    player: dict,
+    season: int,
+    game_mode: str,
+    events: list[dict] | None = None,
+    period: str | None = None,
 ) -> CardData:
-    """``last`` limits the card to the last N matches.
+    """``events`` limits the card to some matches, which ``period`` describes.
 
-    The player must have at least one match.
+    There must be at least one match.
     """
-    events = data_handler.get_table_events(player)
-    whole_season = not (last and last > 0)
-    if not whole_season:
-        events = events[:last]
+    whole_season = events is None
+    if whole_season:
+        events = data_handler.get_table_events(player)
     count = len(events)
     wins = _wins(events)
     losses = sum(e["mmrDelta"] < 0 for e in events)
@@ -150,7 +153,6 @@ def build_card_data(
         partner_average = mean([p for e in events for p in e.get("partnerScores", [])])
         largest_gain = max(deltas)
         comparison_label, comparison = "season", player["averageScore"]
-        period = f"Last {count} match" + ("es" if count != 1 else "")
 
     mmr = player["mmr"]
     bands = rank_bands(season, game_mode)

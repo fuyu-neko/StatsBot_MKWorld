@@ -10,9 +10,9 @@ from discord.ext import commands
 import API.get_lounge as api
 import common.data_handler as data_handler
 from common import game_config as cfg
-from common.channel_settings import resolve_mode
 from common.calculation import MmrDataError, calc_mmr_deltas
-from common.command_options import game_mode_option
+from common.channel_settings import resolve_mode
+from common.command_options import alias, game_mode_option
 from common.predict import parse_room, predict_deltas
 
 
@@ -130,6 +130,8 @@ class Matches(commands.Cog):
             url=os.getenv("WEBSITE_URL") + f"/TableImage/{last_event['changeId']}.png"
         )
         await interaction.followup.send(embed=embed)
+
+    lm = alias(lastmatch, "lm")
 
     @app_commands.command(name="table", description="Show Match Details")
     @app_commands.describe(table_id="Table ID")

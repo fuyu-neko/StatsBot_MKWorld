@@ -31,6 +31,9 @@ Show detailed player statistics with an MMR history chart.
 | `game_mode` | No | `MKWorld 24p`, `MKWorld 12p` or `MK8DX` (default: the setting of the channel) |
 | `last` | No | Only show stats for the last N matches (default: the whole season) |
 | `style` | No | `Classic`, or `Card` to get a single image (default: `Classic`) |
+| `tier` | No | Only matches of this tier |
+| `format` | No | Only matches of this format, such as `2v2` |
+| `partner` | No | Only matches with this player as a partner |
 
 #### `/lastmatch`
 Show a player's most recent verified match.
@@ -108,9 +111,11 @@ Show a player's score breakdown.
 | `name` | No | Lounge name, Discord ID, or MKC ID |
 | `season` | No | Season number (default: current season) |
 | `game_mode` | No | `MKWorld 24p`, `MKWorld 12p` or `MK8DX` (default: the setting of the channel) |
-| `tier` | No | Filter by tier (default: all tiers) |
+| `tier` | No | Only matches of this tier |
 | `last` | No | Limit to the last N matches (default: all) |
 | `show_partner_scores` | No | Overlay partner scores on the plot (`Yes`/`No`, default: `No`) |
+| `format` | No | Only matches of this format, such as `2v2` |
+| `partner` | No | Only matches with this player as a partner |
 
 #### `/calc`
 Calculate expected MMR changes for a specific match.
@@ -184,6 +189,112 @@ Show a player's peak MMR.
 | `season` | No | Season number (default: current season) |
 | `game_mode` | No | `MKWorld 24p`, `MKWorld 12p` or `MK8DX` (default: the setting of the channel) |
 
+#### `/first`
+Show the same as `/stats` for the first matches of a season.
+
+| Parameter | Required | Description |
+|---|---|---|
+| `matches` | Yes | Number of matches |
+| `name` | No | Lounge name, Discord ID, or MKC ID |
+| `season` | No | Season number (default: current season) |
+| `game_mode` | No | `MKWorld 24p`, `MKWorld 12p` or `MK8DX` (default: the setting of the channel) |
+| `style` | No | `Classic`, or `Card` to get a single image (default: `Classic`) |
+| `tier` | No | Only matches of this tier |
+| `format` | No | Only matches of this format, such as `2v2` |
+| `partner` | No | Only matches with this player as a partner |
+
+#### `/base`
+Show players' base MMR, which the placement gave, and its average.
+
+| Parameter | Required | Description |
+|---|---|---|
+| `names` | No | Comma-separated list of player names, Discord IDs, or MKC IDs |
+| `season` | No | Season number (default: current season) |
+| `game_mode` | No | `MKWorld 24p`, `MKWorld 12p` or `MK8DX` (default: the setting of the channel) |
+
+#### `/rank`
+Show players' leaderboard rank.
+
+| Parameter | Required | Description |
+|---|---|---|
+| `names` | No | Comma-separated list of player names, Discord IDs, or MKC IDs |
+| `season` | No | Season number (default: current season) |
+| `game_mode` | No | `MKWorld 24p`, `MKWorld 12p` or `MK8DX` (default: the setting of the channel) |
+
+#### `/events`
+Show how many events players have played.
+
+| Parameter | Required | Description |
+|---|---|---|
+| `names` | No | Comma-separated list of player names, Discord IDs, or MKC IDs |
+| `season` | No | Season number (default: current season) |
+| `game_mode` | No | `MKWorld 24p`, `MKWorld 12p` or `MK8DX` (default: the setting of the channel) |
+
+#### `/strikes`
+Show a player's strikes of the last 30 days.
+
+| Parameter | Required | Description |
+|---|---|---|
+| `name` | No | Lounge name, Discord ID, or MKC ID |
+| `game_mode` | No | `MKWorld 24p`, `MKWorld 12p` or `MK8DX` (default: the setting of the channel) |
+
+#### `/leaderboard`
+Show the top players, 10 per page.
+
+| Parameter | Required | Description |
+|---|---|---|
+| `season` | No | Season number (default: current season) |
+| `game_mode` | No | `MKWorld 24p`, `MKWorld 12p` or `MK8DX` (default: the setting of the channel) |
+| `page` | No | Page (default: 1) |
+
+#### `/overallinfo`
+Show the number of players, the average and median MMR and how many players each rank has.
+
+| Parameter | Required | Description |
+|---|---|---|
+| `season` | No | Season number (default: current season) |
+| `game_mode` | No | `MKWorld 24p`, `MKWorld 12p` or `MK8DX` (default: the setting of the channel) |
+
+#### `/maketable`
+Show a match as a `!submit` text, to edit and submit it again.
+
+| Parameter | Required | Description |
+|---|---|---|
+| `table_id` | Yes | Table ID |
+
+#### `/lt`
+Make a `!submit` text without scores from a lineup. The **Make table** entry in the Apps menu of a message does the same for that message.
+
+| Parameter | Required | Description |
+|---|---|---|
+| `lineup` | Yes | A `!scoreboard` command, a room post or names separated by commas |
+
+#### `/peak`
+Same as `/peakmmr`.
+
+| Parameter | Required | Description |
+|---|---|---|
+| `name` | No | Lounge name, Discord ID, or MKC ID |
+| `season` | No | Season number (default: current season) |
+| `game_mode` | No | `MKWorld 24p`, `MKWorld 12p` or `MK8DX` (default: the setting of the channel) |
+
+#### `/ts`
+Same as `/tiers`.
+
+| Parameter | Required | Description |
+|---|---|---|
+| `name` | No | Lounge name, Discord ID, or MKC ID |
+| `season` | No | Season number (default: current season) |
+| `game_mode` | No | `MKWorld 24p`, `MKWorld 12p` or `MK8DX` (default: the setting of the channel) |
+
+#### `/lm`
+Same as `/lastmatch`.
+
+| Parameter | Required | Description |
+|---|---|---|
+| `name` | No | Lounge name, Discord ID, or MKC ID |
+| `game_mode` | No | `MKWorld 24p`, `MKWorld 12p` or `MK8DX` (default: the most recent match in any mode of the channel's game) |
+
 ### Channel Settings
 
 These commands only work in servers. Threads follow their parent channel unless they have their own setting.
@@ -241,6 +352,9 @@ MMR 推移グラフ付きの詳細なプレイヤー統計情報を表示。
 | `game_mode` | No | `MKWorld 24p`、`MKWorld 12p`、`MK8DX`（デフォルト: チャンネルの設定） |
 | `last` | No | 直近 N 試合のみで統計を集計（デフォルト: シーズン全体） |
 | `style` | No | `Classic`、または1枚の画像にまとめる `Card`（デフォルト: `Classic`） |
+| `tier` | No | この tier の試合のみ |
+| `format` | No | `2v2` など、この形式の試合のみ |
+| `partner` | No | このプレイヤーと組んだ試合のみ |
 
 #### `/lastmatch`
 プレイヤーの直近のアップデート済み試合を表示。
@@ -318,9 +432,11 @@ MMR 推移グラフ付きの詳細なプレイヤー統計情報を表示。
 | `name` | No | ラウンジ名・Discord ID・MKC ID |
 | `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
 | `game_mode` | No | `MKWorld 24p`、`MKWorld 12p`、`MK8DX`（デフォルト: チャンネルの設定） |
-| `tier` | No | 特定ティアでフィルタ（デフォルト: 全ティア） |
+| `tier` | No | この tier の試合のみ |
 | `last` | No | 直近 N 試合に限定（デフォルト: 全試合） |
 | `show_partner_scores` | No | パートナーのスコアをグラフに重ねて表示（`Yes`/`No`、デフォルト: `No`） |
+| `format` | No | `2v2` など、この形式の試合のみ |
+| `partner` | No | このプレイヤーと組んだ試合のみ |
 
 #### `/calc`
 特定の試合における予想 MMR 変動を計算。
@@ -393,6 +509,112 @@ MMR 推移グラフ付きの詳細なプレイヤー統計情報を表示。
 | `name` | No | ラウンジ名・Discord ID・MKC ID |
 | `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
 | `game_mode` | No | `MKWorld 24p`、`MKWorld 12p`、`MK8DX`（デフォルト: チャンネルの設定） |
+
+#### `/first`
+シーズン最初の試合について `/stats` と同じ内容を表示。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `matches` | Yes | 試合数 |
+| `name` | No | ラウンジ名、Discord ID、または MKC ID |
+| `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
+| `game_mode` | No | `MKWorld 24p`、`MKWorld 12p`、`MK8DX`（デフォルト: チャンネルの設定） |
+| `style` | No | `Classic`、または 1 枚の画像で表示する `Card`（デフォルト: `Classic`） |
+| `tier` | No | この tier の試合のみ |
+| `format` | No | `2v2` など、この形式の試合のみ |
+| `partner` | No | このプレイヤーと組んだ試合のみ |
+
+#### `/base`
+プレイヤーのベース MMR（プレイスメントで決まった MMR）と、その平均を表示。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `names` | No | プレイヤー名、Discord ID、または MKC ID のカンマ区切りリスト |
+| `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
+| `game_mode` | No | `MKWorld 24p`、`MKWorld 12p`、`MK8DX`（デフォルト: チャンネルの設定） |
+
+#### `/rank`
+プレイヤーのリーダーボード順位を表示。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `names` | No | プレイヤー名、Discord ID、または MKC ID のカンマ区切りリスト |
+| `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
+| `game_mode` | No | `MKWorld 24p`、`MKWorld 12p`、`MK8DX`（デフォルト: チャンネルの設定） |
+
+#### `/events`
+プレイヤーの参加試合数を表示。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `names` | No | プレイヤー名、Discord ID、または MKC ID のカンマ区切りリスト |
+| `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
+| `game_mode` | No | `MKWorld 24p`、`MKWorld 12p`、`MK8DX`（デフォルト: チャンネルの設定） |
+
+#### `/strikes`
+直近 30 日間のストライクを表示。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `name` | No | ラウンジ名、Discord ID、または MKC ID |
+| `game_mode` | No | `MKWorld 24p`、`MKWorld 12p`、`MK8DX`（デフォルト: チャンネルの設定） |
+
+#### `/leaderboard`
+上位プレイヤーを 1 ページ 10 人ずつ表示。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
+| `game_mode` | No | `MKWorld 24p`、`MKWorld 12p`、`MK8DX`（デフォルト: チャンネルの設定） |
+| `page` | No | ページ（デフォルト: 1） |
+
+#### `/overallinfo`
+プレイヤー数、MMR の平均と中央値、ランクごとの人数を表示。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
+| `game_mode` | No | `MKWorld 24p`、`MKWorld 12p`、`MK8DX`（デフォルト: チャンネルの設定） |
+
+#### `/maketable`
+試合を `!submit` の形式で表示。修正して再提出するときに使います。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `table_id` | Yes | Table ID |
+
+#### `/lt`
+メンバー表から、スコアが空の `!submit` テキストを作成。メッセージを右クリックして「アプリ」→ **Make table** を選んでも同じことができます。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `lineup` | Yes | `!scoreboard` コマンド、部屋の投稿、またはカンマ区切りの名前 |
+
+#### `/peak`
+`/peakmmr` と同じ。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `name` | No | ラウンジ名・Discord ID・MKC ID |
+| `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
+| `game_mode` | No | `MKWorld 24p`、`MKWorld 12p`、`MK8DX`（デフォルト: チャンネルの設定） |
+
+#### `/ts`
+`/tiers` と同じ。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `name` | No | ラウンジ名・Discord ID・MKC ID |
+| `season` | No | シーズン番号（デフォルト: 現在のシーズン） |
+| `game_mode` | No | `MKWorld 24p`、`MKWorld 12p`、`MK8DX`（デフォルト: チャンネルの設定） |
+
+#### `/lm`
+`/lastmatch` と同じ。
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| `name` | No | ラウンジ名・Discord ID・MKC ID |
+| `game_mode` | No | `MKWorld 24p`、`MKWorld 12p`、`MK8DX`（デフォルト: チャンネルのゲームの全モードのうち最も新しい試合） |
 
 ### チャンネルの設定
 

@@ -14,6 +14,23 @@ _TEAM_SIZE_TO_FORMAT = {size: name for name, size in _FORMAT_TO_TEAM_SIZE.items(
 
 FORMAT_ORDER = list(_FORMAT_TO_TEAM_SIZE)
 
+TIER_ORDER = [
+    "SQ",
+    "X",
+    "S",
+    "AB",
+    "A",
+    "B",
+    "BC",
+    "C",
+    "CD",
+    "D",
+    "DE",
+    "E",
+    "EF",
+    "F",
+]
+
 
 def player_heading(player: dict, suffix: str = "") -> str:
     """The name and country above an embed. The country is not always set."""

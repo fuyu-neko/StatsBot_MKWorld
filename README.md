@@ -35,6 +35,18 @@ Players can be looked up by **lounge name**, **Discord ID**, **MKC ID**, or **Fr
 | `/dd` | Show matches played and net MMR per day (last 14 days) |
 | `/wd` | Show matches played and net MMR per week |
 | `/md` | Show matches played and net MMR per month |
+| `/first` | Show `/stats` for the first matches of a season |
+| `/base` | Show players' base (placement) MMR |
+| `/rank` | Show players' leaderboard rank |
+| `/events` | Show how many events players have played |
+| `/strikes` | Show a player's strikes of the last 30 days |
+| `/leaderboard` | Show the top players |
+| `/overallinfo` | Show how the players of a season are ranked |
+| `/maketable` | Show a match as a table to submit again |
+| `/lt` | Make an empty table to submit from a lineup |
+| `/peak` | Same as `/peakmmr` |
+| `/ts` | Same as `/tiers` |
+| `/lm` | Same as `/lastmatch` |
 
 **Channel settings** (changes require the Manage Channels permission)
 
@@ -182,6 +194,18 @@ This project is licensed under the [MIT License](LICENSE).
 | `/dd` | 直近 14 日間の日ごとの試合数と MMR 増減を表示 |
 | `/wd` | 週ごとの試合数と MMR 増減を表示 |
 | `/md` | 月ごとの試合数と MMR 増減を表示 |
+| `/first` | シーズン最初の試合の `/stats` を表示 |
+| `/base` | プレイヤーのベース MMR を表示 |
+| `/rank` | プレイヤーの順位を表示 |
+| `/events` | プレイヤーの参加試合数を表示 |
+| `/strikes` | 直近 30 日間のストライクを表示 |
+| `/leaderboard` | 上位プレイヤーを表示 |
+| `/overallinfo` | シーズン全体のランク分布を表示 |
+| `/maketable` | 試合を再提出用のテーブルとして表示 |
+| `/lt` | メンバー表から空のテーブルを作成 |
+| `/peak` | `/peakmmr` と同じ |
+| `/ts` | `/tiers` と同じ |
+| `/lm` | `/lastmatch` と同じ |
 
 **チャンネルの設定**（変更には「チャンネルの管理」権限が必要）
 

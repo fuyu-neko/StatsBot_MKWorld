@@ -50,16 +50,26 @@ async def fetch_player_infos(names: list[str], season: int, game_mode: str) -> l
     )
 
 
-def get_table_events(player: dict) -> list[dict]:
-    """Return a player's matches, newest first, without deleted ones.
+def _without_deleted(player: dict, reason: str) -> list[dict]:
+    """Return the changes of a kind, newest first, without deleted ones.
 
     Deleting a table keeps its "Table" entry in the history and adds a
-    "TableDelete" entry with the same changeId.
+    "TableDelete" entry with the same changeId. Strikes work the same way.
     """
     changes = player.get("mmrChanges", [])
-    deleted = {e.get("changeId") for e in changes if e.get("reason") == "TableDelete"}
+    deleted = {
+        e.get("changeId") for e in changes if e.get("reason") == f"{reason}Delete"
+    }
     return [
         e
         for e in changes
-        if e.get("reason") == "Table" and e.get("changeId") not in deleted
+        if e.get("reason") == reason and e.get("changeId") not in deleted
     ]
+
+
+def get_table_events(player: dict) -> list[dict]:
+    return _without_deleted(player, "Table")
+
+
+def get_strikes(player: dict) -> list[dict]:
+    return _without_deleted(player, "Strike")

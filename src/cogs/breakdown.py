@@ -9,31 +9,15 @@ import common.constants as constants
 import common.data_handler as data_handler
 from common import game_config as cfg
 from common.channel_settings import resolve_mode
-from common.command_options import game_mode_option, reject_unsupported_season
-from common.formats import FORMAT_ORDER, derive_format, player_heading
+from common.command_options import alias, game_mode_option, reject_unsupported_season
+from common.formats import FORMAT_ORDER, TIER_ORDER, derive_format, player_heading
+from common.match_filter import PartnerNotFound, build_filter, filter_options
 from common.plotting import (
     create_formats_plot,
     create_scores_plot,
     create_tiers_plot,
     draw,
 )
-
-TIER_ORDER = [
-    "SQ",
-    "X",
-    "S",
-    "AB",
-    "A",
-    "B",
-    "BC",
-    "C",
-    "CD",
-    "D",
-    "DE",
-    "E",
-    "EF",
-    "F",
-]
 
 
 class Breakdown(commands.Cog):
@@ -194,6 +178,8 @@ class Breakdown(commands.Cog):
 
         await interaction.followup.send(embed=embed, file=file)
 
+    ts = alias(tiers, "ts")
+
     @app_commands.command(name="fs", description="Show Player Performance by Format")
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
@@ -352,17 +338,16 @@ class Breakdown(commands.Cog):
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
         season="Season number (default: current season)",
-        tier="Filter by tier (default: all tiers)",
         last="Limit to the last N matches (default: all matches)",
         show_partner_scores="Overlay partner scores on the plot (default: No)",
     )
     @app_commands.choices(
-        tier=[app_commands.Choice(name=t, value=t) for t in TIER_ORDER],
         show_partner_scores=[
             app_commands.Choice(name="Yes", value="yes"),
             app_commands.Choice(name="No", value="no"),
         ],
     )
+    @filter_options
     @game_mode_option
     async def scores(
         self,
@@ -373,6 +358,8 @@ class Breakdown(commands.Cog):
         tier: str | None = None,
         last: int | None = None,
         show_partner_scores: str | None = "no",
+        format: str | None = None,
+        partner: str | None = None,
     ):
         game_mode = resolve_mode(interaction, game_mode)
         season = cfg.resolve_season(season, game_mode)
@@ -390,12 +377,17 @@ class Breakdown(commands.Cog):
             )
             return
 
-        table_events = data_handler.get_table_events(player)
+        try:
+            matches = await build_filter(season, game_mode, tier, format, partner)
+        except PartnerNotFound:
+            await interaction.followup.send(
+                f"Player '{partner}' not found.", ephemeral=True
+            )
+            return
+
+        table_events = matches.apply(data_handler.get_table_events(player))
         # API returns most recent first; reverse so x-axis is oldest -> newest
         table_events.reverse()
-
-        if tier is not None:
-            table_events = [e for e in table_events if e.get("tier") == tier]
 
         if last is not None and last > 0:
             table_events = table_events[-last:]
@@ -403,7 +395,7 @@ class Breakdown(commands.Cog):
         scores_list = [e.get("score", 0) for e in table_events]
 
         if len(scores_list) < 2:
-            tier_msg = f" in tier {tier}" if tier else ""
+            tier_msg = f" ({', '.join(matches.labels)})" if matches else ""
             await interaction.followup.send(
                 f"Not enough {game_mode} matches{tier_msg} to build a score breakdown.",
                 ephemeral=True,
@@ -450,7 +442,9 @@ class Breakdown(commands.Cog):
         file = discord.File(plot_image, filename="scores.png")
 
         rank_data = constants.get_rank_info(player["rank"])
+        # The tier has its own place in the plot
         title_tier = f" | Tier: {tier}" if tier else ""
+        title_tier += "".join(f" | {x}" for x in matches.labels[bool(tier) :])
         embed = discord.Embed(
             title=f"S{season} Scores{title_tier} | {label}",
             url=cfg.player_url(player["playerId"], game_mode),

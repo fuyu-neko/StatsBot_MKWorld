@@ -67,7 +67,7 @@ async def _get_for_game(path: str, season: int, game_mode: str, **params):
     return await _get(path, **params, season=str(season), game=cfg.api_game(game_mode))
 
 
-async def _get_player(path: str, season: int, game_mode: str, **params):
+async def _get_shared(path: str, season: int, game_mode: str, **params):
     """Like ``_get_for_game``, but shares recent and running requests.
 
     The result is shared between commands and must not be changed.
@@ -115,39 +115,45 @@ async def fetch_all_strikes(name: str, season: int, game_mode: str):
 
 
 async def fetch_player_by_name(player_name: str, season: int, game_mode: str):
-    return await _get_player("player", season, game_mode, name=player_name)
+    return await _get_shared("player", season, game_mode, name=player_name)
 
 
 async def fetch_player_by_mkcid(mkcid: int, season: int, game_mode: str):
-    return await _get_player("player", season, game_mode, mkcid=mkcid)
+    return await _get_shared("player", season, game_mode, mkcid=mkcid)
 
 
 async def fetch_player_by_discord(discord_id: str, season: int, game_mode: str):
-    return await _get_player("player", season, game_mode, discordId=discord_id)
+    return await _get_shared("player", season, game_mode, discordId=discord_id)
 
 
 async def fetch_player_by_fc(fc: str, season: int, game_mode: str):
-    return await _get_player("player", season, game_mode, fc=fc)
+    return await _get_shared("player", season, game_mode, fc=fc)
 
 
 async def fetch_player_info_by_name(name: str, season: int, game_mode: str):
-    return await _get_player("player/details", season, game_mode, name=name)
+    return await _get_shared("player/details", season, game_mode, name=name)
 
 
 async def fetch_player_info_by_mkcid(mkcid: int, season: int, game_mode: str):
-    return await _get_player("player/details", season, game_mode, mkcid=mkcid)
+    return await _get_shared("player/details", season, game_mode, mkcid=mkcid)
 
 
 async def fetch_player_info_by_discord(discord_id: str, season: int, game_mode: str):
-    return await _get_player("player/details", season, game_mode, discordId=discord_id)
+    return await _get_shared("player/details", season, game_mode, discordId=discord_id)
 
 
 async def fetch_player_info_by_fc(fc: str, season: int, game_mode: str):
-    return await _get_player("player/details", season, game_mode, fc=fc)
+    return await _get_shared("player/details", season, game_mode, fc=fc)
 
 
 async def fetch_season_stats(season: int, game_mode: str):
-    return await _get_for_game("player/stats", season, game_mode)
+    return await _get_shared("player/stats", season, game_mode)
+
+
+async def fetch_leaderboard(season: int, game_mode: str, skip: int, page_size: int):
+    return await _get_shared(
+        "player/leaderboard", season, game_mode, skip=skip, pageSize=page_size
+    )
 
 
 async def fetch_table(table_id: int):

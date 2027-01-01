@@ -4,7 +4,6 @@ from discord import app_commands
 from common import constants
 from common import game_config as cfg
 
-
 # Values of the ``style`` option
 CLASSIC = "classic"
 CARD = "card"
@@ -36,6 +35,13 @@ def game_mode_option(func=None, *, description: str | None = None):
         return app_commands.choices(game_mode=GAME_MODE_CHOICES)(inner)
 
     return decorator(func) if func is not None else decorator
+
+
+def alias(command: app_commands.Command, name: str) -> app_commands.Command:
+    """Register a command under a second name, which Discord cannot do itself."""
+    return app_commands.Command(
+        name=name, description=f"Same as /{command.name}", callback=command.callback
+    )
 
 
 async def reject_unsupported_season(

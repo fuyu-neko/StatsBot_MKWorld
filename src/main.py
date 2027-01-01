@@ -29,9 +29,11 @@ cogs = [
     "cogs.matches",
     "cogs.mmr",
     "cogs.profile",
+    "cogs.rankings",
     "cogs.settings",
     "cogs.staff",
     "cogs.stats",
+    "cogs.tables",
 ]
 
 
@@ -43,6 +45,8 @@ class StatsBot(commands.AutoShardedBot):
             # Messages and reactions are not needed for slash commands.
             intents=discord.Intents(guilds=True),
             max_messages=None,
+            # Names and lineups come from users and must not ping anyone.
+            allowed_mentions=discord.AllowedMentions.none(),
         )
 
     async def close(self) -> None:

@@ -18,14 +18,15 @@ from common.command_options import (
     style_option,
 )
 from common.formats import decimal_or_na, player_heading
+from common.match_filter import PartnerNotFound, build_filter, filter_options
 from common.plotting import create_plot, create_streak_plot, draw
 from common.stats_card import create_stats_card
 
 
-async def _build_card_message(player, season, game_mode, last) -> dict | None:
+async def _build_card_message(player, season, game_mode, events, period):
     """Arguments for sending the card, or None if it could not be drawn."""
     try:
-        image = await create_stats_card(player, season, game_mode, last)
+        image = await create_stats_card(player, season, game_mode, events, period)
     except Exception:
         logging.exception(f"Could not draw the stats card for {player['name']}")
         return None
@@ -51,6 +52,7 @@ class Stats(commands.Cog):
         last="Only show stats for the last N matches",
     )
     @style_option
+    @filter_options
     @game_mode_option
     async def stats(
         self,
@@ -60,7 +62,61 @@ class Stats(commands.Cog):
         game_mode: str | None = None,
         last: int | None = None,
         style: str = CLASSIC,
+        tier: str | None = None,
+        format: str | None = None,
+        partner: str | None = None,
     ):
+        newest = last if last is not None and last > 0 else None
+        await self._show_stats(
+            interaction, name, season, game_mode, style, tier, format, partner,
+            newest=newest,
+        )  # fmt: skip
+
+    @app_commands.command(
+        name="first", description="Show Player Stats of the first matches of a season"
+    )
+    @app_commands.describe(
+        matches="Number of matches",
+        name="Lounge name, discord ids, mkc ids (optional)",
+        season="Season number (default: current season)",
+    )
+    @style_option
+    @filter_options
+    @game_mode_option
+    async def first(
+        self,
+        interaction: discord.Interaction,
+        matches: app_commands.Range[int, 1],
+        name: str | None = None,
+        season: int | None = None,
+        game_mode: str | None = None,
+        style: str = CLASSIC,
+        tier: str | None = None,
+        format: str | None = None,
+        partner: str | None = None,
+    ):
+        await self._show_stats(
+            interaction, name, season, game_mode, style, tier, format, partner,
+            oldest=matches,
+        )  # fmt: skip
+
+    async def _show_stats(
+        self,
+        interaction: discord.Interaction,
+        name: str | None,
+        season: int | None,
+        game_mode: str | None,
+        style: str,
+        tier: str | None,
+        format: str | None,
+        partner: str | None,
+        newest: int | None = None,
+        oldest: int | None = None,
+    ):
+        """Show the whole season, or only the matches that fit the options.
+
+        ``newest`` and ``oldest`` keep that many of the matches that fit.
+        """
         game_mode = resolve_mode(interaction, game_mode)
         season = cfg.resolve_season(season, game_mode)
         if await reject_unsupported_season(interaction, season, game_mode):
@@ -87,9 +143,41 @@ class Stats(commands.Cog):
             )
             return
 
+        try:
+            matches = await build_filter(season, game_mode, tier, format, partner)
+        except PartnerNotFound:
+            await interaction.followup.send(
+                f"Player '{partner}' not found.", ephemeral=True
+            )
+            return
+
+        # Newest first. None stands for the whole season.
+        chosen, labels = None, []
+        if matches or newest or oldest:
+            chosen = matches.apply(data_handler.get_table_events(player))
+            if newest:
+                chosen = chosen[:newest]
+            elif oldest:
+                chosen = chosen[-oldest:]
+            if not chosen:
+                await interaction.followup.send(
+                    "No matches found for these options.", ephemeral=True
+                )
+                return
+            count = len(chosen)
+            span = "Last " if newest else "First " if oldest else ""
+            plural = "" if count == 1 else "es"
+            period = " · ".join([f"{span}{count} match{plural}", *matches.labels])
+            labels = [f"{span}{count}"] if span else []
+            labels += matches.labels
+        else:
+            period = None
+
         # Fall back to the classic style if there is nothing to draw or it fails
         if style == CARD and data_handler.get_table_events(player):
-            message = await _build_card_message(player, season, game_mode, last)
+            message = await _build_card_message(
+                player, season, game_mode, chosen, period
+            )
             if message:
                 await interaction.followup.send(**message)
                 return
@@ -98,14 +186,8 @@ class Stats(commands.Cog):
         mmr_changes = list(reversed(player["mmrChanges"]))
         BLANK = ("​", "​")
 
-        if last is not None and last > 0:
-            table_events = data_handler.get_table_events(player)[:last][::-1]
-            if not table_events:
-                await interaction.followup.send(
-                    f"No matches found in the last {last}.",
-                    ephemeral=True,
-                )
-                return
+        if chosen is not None:
+            table_events = chosen[::-1]
             start_mmr = table_events[0]["newMmr"] - table_events[0]["mmrDelta"]
             mmr_history = [start_mmr] + [e["newMmr"] for e in table_events]
             n = len(table_events)
@@ -120,9 +202,10 @@ class Stats(commands.Cog):
             flat_partner = [
                 p for e in table_events for p in (e.get("partnerScores") or [])
             ]
-            title_suffix = f" · Last {n}"
+            title_suffix = "".join(f" · {label}" for label in labels)
             fields = [
-                ("MMR", str(player["mmr"])),
+                # The first matches are about that time, not about today
+                ("MMR", str(mmr_history[-1] if oldest else player["mmr"])),
                 ("Peak MMR", str(max(e.get("newMmr", 0) for e in table_events))),
                 ("Events Played", str(n)),
                 ("Win Rate", f"{wins / n * 100:.1f}%"),
