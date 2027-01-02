@@ -15,13 +15,15 @@ from cogs.compare import Compare
 from cogs.matches import Matches
 from cogs.mmr import MMR
 from cogs.profile import Profile
+from cogs.rankings import Rankings
 from cogs.staff import Staff
 from cogs.stats import Stats
+from cogs.tables import Tables
 from common import checks, data_handler
 from common import game_config as cfg
+from conftest import CHANNEL_ID, MODE
 
 SEASON = 4
-MODE = cfg.DEFAULT_GAME_MODE
 NUM_TEAMS = 2
 CALLER_ID = 123456789012345678
 
@@ -99,6 +101,7 @@ PLAYERS = {
 def table(table_id, verified=True):
     result = {
         "id": table_id,
+        "game": cfg.api_game(MODE),
         "format": "6v6",
         "tier": "A",
         "numPlayers": 12,
@@ -113,6 +116,7 @@ def table(table_id, verified=True):
                         "prevMmr": 5000,
                         "newMmr": 5100 - 200 * team,
                         "delta": 100 - 200 * team,
+                        "score": 90 - 10 * team,
                     }
                     for i in range(6)
                 ],
@@ -133,6 +137,8 @@ class FakeInteraction:
     def __init__(self):
         FakeInteraction.current = self
         self.user = SimpleNamespace(id=CALLER_ID)
+        self.channel_id = CHANNEL_ID
+        self.channel = SimpleNamespace(id=CHANNEL_ID)
         self.sent = []
         self.deferred = False
         self.response = SimpleNamespace(
@@ -187,14 +193,20 @@ def fake_api(monkeypatch):
                     score["prevMmr"] = 40
         return result
 
+    async def season_stats(season, game_mode):
+        return {"totalPlayers": 2000}
+
     api = data_handler.api_lounge
     for prefix in ("fetch_player", "fetch_player_info"):
         monkeypatch.setattr(api, f"{prefix}_by_name", by_name)
         monkeypatch.setattr(api, f"{prefix}_by_discord", by_discord)
     monkeypatch.setattr(api, "fetch_table", fetch_table)
+    monkeypatch.setattr(api, "fetch_season_stats", season_stats)
 
 
-COGS = (Activity, Breakdown, Compare, Matches, MMR, Profile, Staff, Stats)
+COGS = (
+    Activity, Breakdown, Compare, Matches, MMR, Profile, Rankings, Staff, Stats, Tables
+)  # fmt: skip
 
 
 def run(command_name, /, **kwargs):
@@ -224,6 +236,13 @@ PLAYER_COMMANDS = {
     "namelog": "Namelog for Alice",
     "fc": "Friend Code for Alice",
     "lastmatch": "Table ID: 103",
+    "base": f"S{SEASON} Base MMR - {cfg.label(MODE)}",
+    "rank": f"S{SEASON} Rank - {cfg.label(MODE)}",
+    "events": f"S{SEASON} Events Played - {cfg.label(MODE)}",
+    "strikes": f"Strikes for Alice - {cfg.display_name(MODE)}",
+    "peak": f"S{SEASON} Peak MMR - {cfg.label(MODE)}",
+    "ts": f"S{SEASON} Tiers - {cfg.label(MODE)}",
+    "lm": "Table ID: 103",
 }
 
 
@@ -232,9 +251,11 @@ def test_player_command_defaults_to_the_caller(name, title):
     assert run(name).embed.title == title
 
 
-@pytest.mark.parametrize("name", [n for n in PLAYER_COMMANDS if n != "lastmatch"])
+@pytest.mark.parametrize(
+    "name", [n for n in PLAYER_COMMANDS if n not in ("lastmatch", "lm")]
+)
 def test_unknown_player_is_reported(name):
-    argument = "names" if name == "mmr" else "name"
+    argument = "names" if name in ("mmr", "base", "rank", "events") else "name"
     message = run(name, **{argument: "nobody"})
     assert message.content == "Player 'nobody' not found."
 
@@ -490,3 +511,65 @@ def test_lastmatch_skips_deleted_matches(deleted_match):
     deleted_match()
     assert run("lastmatch", name="alice").embed.url == expected
     assert expected.endswith("/103")
+
+
+@pytest.mark.parametrize(
+    "command", ["stats", "streak", "tiers", "fs", "scores", "wd", "md"]
+)
+def test_player_without_a_country(monkeypatch, command):
+    alice = copy.deepcopy(PLAYERS["alice"])
+    del alice["countryCode"]
+    monkeypatch.setitem(PLAYERS, "alice", alice)
+    description = run(command, name="alice").embed.description
+    assert description.startswith("### Alice")
+    assert "[" not in description
+
+
+def test_stats_of_a_player_with_only_sq_matches(monkeypatch):
+    carol = player(3, "Carol", [change(101, 1, 100, 5100, 90, 1, 9)])
+    del carol["noSQAverageScore"], carol["noSQAverageLastTen"]
+    monkeypatch.setitem(PLAYERS, "carol", carol)
+    values = fields(run("stats", name="carol"))
+    assert values["Avg. Score (No SQ)"] == "N/A"
+    assert values["Avg. Score Last10 (No SQ)"] == "N/A"
+
+
+@pytest.mark.parametrize(
+    ("command", "options"),
+    [
+        *((c, {}) for c in ("stats", "streak", "tiers", "fs", "scores", "wd", "md")),
+        *(
+            (c, {})
+            for c in ("averagemmr", "peakmmr", "namelog", "lastmatch", "strikes")
+        ),
+        ("stats", {"style": "card"}),
+        ("stats", {"last": 2}),
+        ("stats", {"tier": "A", "partner": "bob"}),
+        ("first", {"matches": 2}),
+    ],
+)
+def test_commands_do_not_change_the_shared_player(monkeypatch, command, options):
+    """Fetched players are cached, so a change would reach the next command."""
+    shared = copy.deepcopy(PLAYERS["alice"])
+
+    async def by_name(name, season, game_mode):
+        return shared
+
+    for name in ("fetch_player_by_name", "fetch_player_info_by_name"):
+        monkeypatch.setattr(data_handler.api_lounge, name, by_name)
+    run(command, name="alice", **options)
+    assert shared == PLAYERS["alice"]
+
+
+@pytest.mark.parametrize(
+    ("command", "options"), [("h2h", {}), ("h2h", {"style": "card"}), ("partner", {})]
+)
+def test_comparisons_do_not_change_the_shared_players(monkeypatch, command, options):
+    shared = copy.deepcopy(PLAYERS)
+
+    async def by_name(name, season, game_mode):
+        return shared[name]
+
+    monkeypatch.setattr(data_handler.api_lounge, "fetch_player_info_by_name", by_name)
+    run(command, name1="alice", name2="bob", **options)
+    assert shared == PLAYERS

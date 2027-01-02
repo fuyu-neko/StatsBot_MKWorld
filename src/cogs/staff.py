@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 
 import common.data_handler as data_handler
 from common import game_config as cfg
+from common.channel_settings import resolve_mode
 from common.checks import is_mod
 
 load_dotenv()
@@ -24,8 +25,11 @@ class Staff(commands.Cog):
         await interaction.response.defer()
         if name is None:
             name = str(interaction.user.id)
+        game_mode = resolve_mode(interaction, None)
         player = await data_handler.fetch_player(
-            name, season=os.getenv("CURRENT_SEASON"), game_mode=cfg.DEFAULT_GAME_MODE
+            name,
+            season=cfg.current_season(game_mode),
+            game_mode=game_mode,
         )
 
         if player is None:
@@ -42,7 +46,7 @@ class Staff(commands.Cog):
 
         embed = discord.Embed(
             title="Player Data",
-            url=cfg.player_url(player["id"]),
+            url=cfg.player_url(player["id"], game_mode),
             description=player["name"],
             timestamp=dt.datetime.now(dt.UTC),
         )

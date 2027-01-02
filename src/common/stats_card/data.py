@@ -1,6 +1,5 @@
 """Turn an API player into the numbers shown on the card."""
 
-import os
 from dataclasses import dataclass
 
 from common import constants, data_handler
@@ -114,16 +113,19 @@ def rank_bands(season: int, game_mode: str) -> list[tuple[int, str]]:
 
 
 def build_card_data(
-    player: dict, season: int, game_mode: str, last: int | None = None
+    player: dict,
+    season: int,
+    game_mode: str,
+    events: list[dict] | None = None,
+    period: str | None = None,
 ) -> CardData:
-    """``last`` limits the card to the last N matches.
+    """``events`` limits the card to some matches, which ``period`` describes.
 
-    The player must have at least one match.
+    There must be at least one match.
     """
-    events = data_handler.get_table_events(player)
-    whole_season = not (last and last > 0)
-    if not whole_season:
-        events = events[:last]
+    whole_season = events is None
+    if whole_season:
+        events = data_handler.get_table_events(player)
     count = len(events)
     wins = _wins(events)
     losses = sum(e["mmrDelta"] < 0 for e in events)
@@ -139,7 +141,7 @@ def build_card_data(
         partner_average = player.get("partnerAverage")
         largest_gain = player.get("largestGain")
         comparison_label, comparison = "last 10", player["averageLastTen"]
-        current = str(season) == os.getenv("CURRENT_SEASON")
+        current = season == cfg.current_season(game_mode)
         period = "This season" if current else f"Season {season}"
     else:
         oldest = events[-1]
@@ -151,7 +153,6 @@ def build_card_data(
         partner_average = mean([p for e in events for p in e.get("partnerScores", [])])
         largest_gain = max(deltas)
         comparison_label, comparison = "season", player["averageScore"]
-        period = f"Last {count} match" + ("es" if count != 1 else "")
 
     mmr = player["mmr"]
     bands = rank_bands(season, game_mode)
@@ -165,7 +166,7 @@ def build_card_data(
         next_rank, to_next, progress = None, 0, 1.0
 
     country = player.get("countryCode")
-    mode = game_mode if cfg.HAS_GAME_MODE_CHOICE else cfg.DISPLAY_NAME
+    mode = cfg.short_label(game_mode)
     return CardData(
         name=player["name"],
         country=country,

@@ -1,5 +1,4 @@
 import datetime as dt
-import os
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -10,7 +9,9 @@ from discord.ext import commands
 import common.constants as constants
 import common.data_handler as data_handler
 from common import game_config as cfg
+from common.channel_settings import resolve_mode
 from common.command_options import game_mode_option, reject_unsupported_season
+from common.formats import player_heading
 
 # Common timezone abbreviations routed to IANA zones so DST is automatic.
 # Ambiguous picks: CST -> US Central, IST -> India.
@@ -69,7 +70,7 @@ class Activity(commands.Cog):
 
     @app_commands.command(
         name="dd",
-        description=f"Show {cfg.DISPLAY_NAME} events played per day (last 14 days)",
+        description="Show events played per day (last 14 days)",
     )
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
@@ -81,8 +82,8 @@ class Activity(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        season: int | None = None,
+        game_mode: str | None = None,
         timezone: str | None = "UTC",
     ):
         await self._activity_histogram(
@@ -91,7 +92,7 @@ class Activity(commands.Cog):
 
     @app_commands.command(
         name="wd",
-        description=f"Show {cfg.DISPLAY_NAME} events played per week (this season)",
+        description="Show events played per week (this season)",
     )
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
@@ -103,8 +104,8 @@ class Activity(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        season: int | None = None,
+        game_mode: str | None = None,
         timezone: str | None = "UTC",
     ):
         await self._activity_histogram(
@@ -113,7 +114,7 @@ class Activity(commands.Cog):
 
     @app_commands.command(
         name="md",
-        description=f"Show {cfg.DISPLAY_NAME} events played per month (this season)",
+        description="Show events played per month (this season)",
     )
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
@@ -125,8 +126,8 @@ class Activity(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        season: int | None = None,
+        game_mode: str | None = None,
         timezone: str | None = "UTC",
     ):
         await self._activity_histogram(
@@ -142,7 +143,9 @@ class Activity(commands.Cog):
         timezone: str | None,
         period: str,
     ):
-        if await reject_unsupported_season(interaction, season):
+        game_mode = resolve_mode(interaction, game_mode)
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -184,9 +187,7 @@ class Activity(commands.Cog):
                 ts = int(dt.datetime.combine(d, dt.time(0, 0), tzinfo=tz).timestamp())
                 lines.append(f"<t:{ts}:d> : {b['count']} ({b['delta']:+d} MMR)")
             field_values = ["\n".join(lines)]
-            empty_msg = (
-                f"{player['name']} has no {game_mode} matches in the last 14 days."
-            )
+            empty_msg = f"{player['name']} has no {cfg.short_label(game_mode)} matches in the last 14 days."
             title = f"S{season} Daily Data - {cfg.label(game_mode)}"
         elif period == "weekly":
             buckets = {}
@@ -210,7 +211,7 @@ class Activity(commands.Cog):
                 "```\n" + "\n".join(lines[i : i + 20]) + "\n```"
                 for i in range(0, len(lines), 20)
             ]
-            empty_msg = f"{player['name']} has no {game_mode} matches this season."
+            empty_msg = f"{player['name']} has no {cfg.short_label(game_mode)} matches this season."
             title = f"S{season} Weekly Data - {cfg.label(game_mode)}"
         else:  # monthly
             buckets = {}
@@ -223,7 +224,7 @@ class Activity(commands.Cog):
             ordered = sorted(buckets.items())
             lines = [f"{ym}: {b['count']} ({b['delta']:+d} MMR)" for ym, b in ordered]
             field_values = ["\n".join(lines)]
-            empty_msg = f"{player['name']} has no {game_mode} matches this season."
+            empty_msg = f"{player['name']} has no {cfg.short_label(game_mode)} matches this season."
             title = f"S{season} Monthly Data - {cfg.label(game_mode)}"
 
         if not lines:
@@ -240,7 +241,7 @@ class Activity(commands.Cog):
         embed = discord.Embed(
             title=title,
             url=cfg.player_url(player["playerId"], game_mode),
-            description=f"### {player['name']} [{player['countryCode']}]{mmr_part}",
+            description=player_heading(player) + mmr_part,
             colour=int(f"0x{rank_data['color'][1:]}", 16),
             timestamp=dt.datetime.now(dt.UTC),
         )

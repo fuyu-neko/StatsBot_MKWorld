@@ -1,5 +1,4 @@
 import datetime as dt
-import os
 import statistics
 
 import discord
@@ -9,35 +8,23 @@ from discord.ext import commands
 import common.constants as constants
 import common.data_handler as data_handler
 from common import game_config as cfg
-from common.command_options import game_mode_option, reject_unsupported_season
-from common.formats import FORMAT_ORDER, derive_format
-from common.plotting import create_formats_plot, create_scores_plot, create_tiers_plot
-
-TIER_ORDER = [
-    "SQ",
-    "X",
-    "S",
-    "AB",
-    "A",
-    "B",
-    "BC",
-    "C",
-    "CD",
-    "D",
-    "DE",
-    "E",
-    "EF",
-    "F",
-]
+from common.channel_settings import resolve_mode
+from common.command_options import alias, game_mode_option, reject_unsupported_season
+from common.formats import FORMAT_ORDER, TIER_ORDER, derive_format, player_heading
+from common.match_filter import PartnerNotFound, build_filter, filter_options
+from common.plotting import (
+    create_formats_plot,
+    create_scores_plot,
+    create_tiers_plot,
+    draw,
+)
 
 
 class Breakdown(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @app_commands.command(
-        name="tiers", description=f"Show {cfg.DISPLAY_NAME} Player Performance by Tier"
-    )
+    @app_commands.command(name="tiers", description="Show Player Performance by Tier")
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
         season="Season number (default: current season)",
@@ -47,10 +34,12 @@ class Breakdown(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        season: int | None = None,
+        game_mode: str | None = None,
     ):
-        if await reject_unsupported_season(interaction, season):
+        game_mode = resolve_mode(interaction, game_mode)
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -138,7 +127,8 @@ class Breakdown(commands.Cog):
                 }
             )
 
-        plot_image = create_tiers_plot(
+        plot_image = await draw(
+            create_tiers_plot,
             tier_rows=tier_rows,
             season=season,
             player_name=player["name"],
@@ -151,7 +141,7 @@ class Breakdown(commands.Cog):
         embed = discord.Embed(
             title=f"S{season} Tiers - {cfg.label(game_mode)}",
             url=cfg.player_url(player["playerId"], game_mode),
-            description=f"### {player['name']} [{player['countryCode']}]",
+            description=player_heading(player),
             colour=int(f"0x{rank_data['color'][1:]}", 16),
             timestamp=dt.datetime.now(dt.UTC),
         )
@@ -188,9 +178,9 @@ class Breakdown(commands.Cog):
 
         await interaction.followup.send(embed=embed, file=file)
 
-    @app_commands.command(
-        name="fs", description=f"Show {cfg.DISPLAY_NAME} Player Performance by Format"
-    )
+    ts = alias(tiers, "ts")
+
+    @app_commands.command(name="fs", description="Show Player Performance by Format")
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
         season="Season number (default: current season)",
@@ -200,10 +190,12 @@ class Breakdown(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        season: int | None = None,
+        game_mode: str | None = None,
     ):
-        if await reject_unsupported_season(interaction, season):
+        game_mode = resolve_mode(interaction, game_mode)
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -291,7 +283,8 @@ class Breakdown(commands.Cog):
                 }
             )
 
-        plot_image = create_formats_plot(
+        plot_image = await draw(
+            create_formats_plot,
             format_rows=format_rows,
             season=season,
             player_name=player["name"],
@@ -304,7 +297,7 @@ class Breakdown(commands.Cog):
         embed = discord.Embed(
             title=f"S{season} Formats - {cfg.label(game_mode)}",
             url=cfg.player_url(player["playerId"], game_mode),
-            description=f"### {player['name']} [{player['countryCode']}]",
+            description=player_heading(player),
             colour=int(f"0x{rank_data['color'][1:]}", 16),
             timestamp=dt.datetime.now(dt.UTC),
         )
@@ -341,35 +334,36 @@ class Breakdown(commands.Cog):
 
         await interaction.followup.send(embed=embed, file=file)
 
-    @app_commands.command(
-        name="scores", description=f"Show {cfg.DISPLAY_NAME} Player Score Breakdown"
-    )
+    @app_commands.command(name="scores", description="Show Player Score Breakdown")
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
         season="Season number (default: current season)",
-        tier="Filter by tier (default: all tiers)",
         last="Limit to the last N matches (default: all matches)",
         show_partner_scores="Overlay partner scores on the plot (default: No)",
     )
     @app_commands.choices(
-        tier=[app_commands.Choice(name=t, value=t) for t in TIER_ORDER],
         show_partner_scores=[
             app_commands.Choice(name="Yes", value="yes"),
             app_commands.Choice(name="No", value="no"),
         ],
     )
+    @filter_options
     @game_mode_option
     async def scores(
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        season: int | None = None,
+        game_mode: str | None = None,
         tier: str | None = None,
         last: int | None = None,
         show_partner_scores: str | None = "no",
+        format: str | None = None,
+        partner: str | None = None,
     ):
-        if await reject_unsupported_season(interaction, season):
+        game_mode = resolve_mode(interaction, game_mode)
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -383,12 +377,17 @@ class Breakdown(commands.Cog):
             )
             return
 
-        table_events = data_handler.get_table_events(player)
+        try:
+            matches = await build_filter(season, game_mode, tier, format, partner)
+        except PartnerNotFound:
+            await interaction.followup.send(
+                f"Player '{partner}' not found.", ephemeral=True
+            )
+            return
+
+        table_events = matches.apply(data_handler.get_table_events(player))
         # API returns most recent first; reverse so x-axis is oldest -> newest
         table_events.reverse()
-
-        if tier is not None:
-            table_events = [e for e in table_events if e.get("tier") == tier]
 
         if last is not None and last > 0:
             table_events = table_events[-last:]
@@ -396,7 +395,7 @@ class Breakdown(commands.Cog):
         scores_list = [e.get("score", 0) for e in table_events]
 
         if len(scores_list) < 2:
-            tier_msg = f" in tier {tier}" if tier else ""
+            tier_msg = f" ({', '.join(matches.labels)})" if matches else ""
             await interaction.followup.send(
                 f"Not enough {game_mode} matches{tier_msg} to build a score breakdown.",
                 ephemeral=True,
@@ -427,7 +426,8 @@ class Breakdown(commands.Cog):
                 statistics.mean(flat_partner_scores) if flat_partner_scores else None
             )
 
-        plot_image = create_scores_plot(
+        plot_image = await draw(
+            create_scores_plot,
             scores=scores_list,
             average=avg_score,
             season=season,
@@ -442,11 +442,13 @@ class Breakdown(commands.Cog):
         file = discord.File(plot_image, filename="scores.png")
 
         rank_data = constants.get_rank_info(player["rank"])
+        # The tier has its own place in the plot
         title_tier = f" | Tier: {tier}" if tier else ""
+        title_tier += "".join(f" | {x}" for x in matches.labels[bool(tier) :])
         embed = discord.Embed(
             title=f"S{season} Scores{title_tier} | {label}",
             url=cfg.player_url(player["playerId"], game_mode),
-            description=f"### {player['name']} [{player['countryCode']}]",
+            description=player_heading(player),
             colour=int(f"0x{rank_data['color'][1:]}", 16),
             timestamp=dt.datetime.now(dt.UTC),
         )

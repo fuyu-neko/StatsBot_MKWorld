@@ -92,8 +92,12 @@ def _draw_pill(canvas, x, parts: list[tuple[str, bool]]) -> float:
 
 def _draw_history(canvas, data: CardData, total_players: int | None) -> None:
     panel(canvas, 440, 24, 736, 266)
-    x = 466 + canvas.text(466, 67, data.period, 21, TEXT, 700) + 17
-    if data.position:
+    # The period can name a tier, a format and a partner, so make long ones fit.
+    size = 21
+    while size > 12 and canvas.text_width(data.period, size, 700) > 570:
+        size -= 1
+    x = 466 + canvas.text(466, 67, data.period, size, TEXT, 700) + 17
+    if data.position and x < 850:
         parts = [("Overall ", False), (f"#{data.position:,}", True)]
         if total_players and total_players >= data.position:
             parts.append((f" of {total_players:,}", False))

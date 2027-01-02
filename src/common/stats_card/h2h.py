@@ -165,7 +165,7 @@ def build_h2h_data(
             )
         )
 
-    mode = game_mode if cfg.HAS_GAME_MODE_CHOICE else cfg.DISPLAY_NAME
+    mode = cfg.short_label(game_mode)
     return H2HData(
         title=f"Season {season} · {mode}",
         sides=tuple(sides),

@@ -1,12 +1,16 @@
 """Smoke tests: every plot renders to a PNG without raising."""
 
+import asyncio
+import threading
+import time
+
 import pytest
 
-from common import game_config as cfg
 from common import plotting
+from conftest import MODE
 
 PNG = b"\x89PNG\r\n\x1a\n"
-COMMON = {"season": 4, "game_mode": cfg.DEFAULT_GAME_MODE}
+COMMON = {"season": 4, "game_mode": MODE}
 PLAYER = {"player_name": "Player", "country_code": "JP"}
 ROW = {
     "n": 5, "win_rate": 50.0, "avg_delta": 3.0, "total": 15, "avg_rank": 4.0,
@@ -47,3 +51,37 @@ def test_tiers_plot():
 def test_formats_plot():
     rows = [{**ROW, "format": name} for name in ("FFA", "2v2")]
     assert_png(plotting.create_formats_plot(format_rows=rows, **PLAYER, **COMMON))
+
+
+def test_other_commands_run_while_a_plot_is_drawn():
+    async def main():
+        started, finish = threading.Event(), threading.Event()
+
+        def slow():
+            started.set()
+            assert finish.wait(5), "the event loop was blocked"
+            return "image"
+
+        plot = asyncio.create_task(plotting.draw(slow))
+        while not started.is_set():
+            await asyncio.sleep(0)
+        finish.set()
+        return await plot
+
+    assert asyncio.run(main()) == "image"
+
+
+def test_plots_are_drawn_one_at_a_time():
+    running = []
+
+    def plot():
+        running.append(1)
+        count = len(running)
+        time.sleep(0.01)
+        running.pop()
+        return count
+
+    async def main():
+        return await asyncio.gather(*(plotting.draw(plot) for _ in range(5)))
+
+    assert asyncio.run(main()) == [1] * 5

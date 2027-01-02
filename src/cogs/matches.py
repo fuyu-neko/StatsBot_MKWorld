@@ -1,3 +1,4 @@
+import asyncio
 import datetime as dt
 import os
 from datetime import datetime
@@ -10,7 +11,8 @@ import API.get_lounge as api
 import common.data_handler as data_handler
 from common import game_config as cfg
 from common.calculation import MmrDataError, calc_mmr_deltas
-from common.command_options import game_mode_option
+from common.channel_settings import resolve_mode
+from common.command_options import alias, game_mode_option
 from common.predict import parse_room, predict_deltas
 
 
@@ -20,13 +22,13 @@ class Matches(commands.Cog):
 
     @app_commands.command(
         name="lastmatch",
-        description=f"Show {cfg.DISPLAY_NAME} Player Last Verified Match",
+        description="Show Player Last Verified Match",
     )
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
     )
     @game_mode_option(
-        description="Game mode (default: most recent across both 12p and 24p)"
+        description="Game mode (default: most recent across the modes of the game)"
     )
     async def lastmatch(
         self,
@@ -38,15 +40,21 @@ class Matches(commands.Cog):
         if name is None:
             name = str(interaction.user.id)
 
-        season = os.getenv("CURRENT_SEASON")
-        modes = [game_mode] if game_mode is not None else list(cfg.GAME_MODES)
+        modes = (
+            [game_mode]
+            if game_mode is not None
+            else cfg.modes_of_same_game(resolve_mode(interaction, None))
+        )
 
         candidates = []
         player_name_for_error = name
-        for mode in modes:
-            mode_player = await data_handler.fetch_player_info(
-                name, season=season, game_mode=mode
+        mode_players = await asyncio.gather(
+            *(
+                data_handler.fetch_player_info(name, cfg.current_season(mode), mode)
+                for mode in modes
             )
+        )
+        for mode_player in mode_players:
             if mode_player is None:
                 continue
             player_name_for_error = mode_player["name"]
@@ -69,7 +77,9 @@ class Matches(commands.Cog):
             key=lambda c: datetime.fromisoformat(c[2]["createdOn"]),
         )
 
-        page_url = os.getenv("WEBSITE_URL") + f"/TableDetails/{last_event['changeId']}"
+        page_url = cfg.table_url(
+            table_details["id"], cfg.mode_from_api(table_details.get("game"))
+        )
 
         embed = discord.Embed(
             title=f"Table ID: {last_event['changeId']}", url=page_url, colour=0x1DA3DD
@@ -121,9 +131,9 @@ class Matches(commands.Cog):
         )
         await interaction.followup.send(embed=embed)
 
-    @app_commands.command(
-        name="table", description=f"Show {cfg.DISPLAY_NAME} Match Details"
-    )
+    lm = alias(lastmatch, "lm")
+
+    @app_commands.command(name="table", description="Show Match Details")
     @app_commands.describe(table_id="Table ID")
     async def table(self, interaction: discord.Interaction, table_id: str):
         await interaction.response.defer()
@@ -132,7 +142,7 @@ class Matches(commands.Cog):
             await interaction.followup.send("Table not found!", ephemeral=True)
             return
 
-        page_url = os.getenv("WEBSITE_URL") + f"/TableDetails/{table_id}"
+        page_url = cfg.table_url(table_id, cfg.mode_from_api(table_details.get("game")))
         embed = discord.Embed(
             title=f"Table ID: {table_id}", url=page_url, colour=0x1DA3DD
         )
@@ -246,7 +256,7 @@ class Matches(commands.Cog):
 
         embed = discord.Embed(
             title=f"Expected MMR Changes for Table ID: {table_id}",
-            url=cfg.table_url(table_id),
+            url=cfg.table_url(table_id, cfg.mode_from_api(table_details.get("game"))),
             colour=0x1DA3DD,
             timestamp=dt.datetime.now(dt.UTC),
         )
@@ -287,9 +297,12 @@ class Matches(commands.Cog):
         players_per_team = len(teams[0]["names"])
         num_players = num_teams * players_per_team
 
-        supported_sizes = (12, 24) if cfg.MAX_PLAYERS == 24 else (12,)
-        if num_players not in supported_sizes:
-            expected = "- or ".join(str(size) for size in supported_sizes)
+        # A room does not say its game, so use the one of the channel if it fits.
+        modes = {24: "24p", 12: "12p"}
+        channel_mode = resolve_mode(interaction, None)
+        modes[cfg.num_players(channel_mode)] = channel_mode
+        if num_players not in modes:
+            expected = "- or ".join(str(size) for size in sorted(modes))
             await interaction.followup.send(
                 f"Only {expected}-player rooms are supported (parsed "
                 f"{num_players} players in {num_teams} teams).",
@@ -298,10 +311,9 @@ class Matches(commands.Cog):
             return
 
         if seed is None:
-            game_mode = "24p" if num_players == 24 else "12p"
-            season = os.getenv("CURRENT_SEASON")
+            game_mode = modes[num_players]
             player = await data_handler.fetch_player(
-                str(interaction.user.id), season, game_mode
+                str(interaction.user.id), cfg.current_season(game_mode), game_mode
             )
             if player is None or "name" not in player:
                 await interaction.followup.send(

@@ -1,13 +1,16 @@
 import asyncio
 import logging
 import os
+import sqlite3
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 from dotenv import load_dotenv
 
+from API import get_lounge
 from API.get_lounge import LoungeAPIError
+from common import channel_settings
 from common import game_config as cfg
 
 load_dotenv()
@@ -26,8 +29,11 @@ cogs = [
     "cogs.matches",
     "cogs.mmr",
     "cogs.profile",
+    "cogs.rankings",
+    "cogs.settings",
     "cogs.staff",
     "cogs.stats",
+    "cogs.tables",
 ]
 
 
@@ -36,8 +42,16 @@ class StatsBot(commands.AutoShardedBot):
         # command_prefix is required by commands.Bot; unused since all commands are slash commands.
         super().__init__(
             command_prefix=commands.when_mentioned,
-            intents=discord.Intents.default(),
+            # Messages and reactions are not needed for slash commands.
+            intents=discord.Intents(guilds=True),
+            max_messages=None,
+            # Names and lineups come from users and must not ping anyone.
+            allowed_mentions=discord.AllowedMentions.none(),
         )
+
+    async def close(self) -> None:
+        await get_lounge.close()
+        await super().close()
 
     async def on_ready(self):
         logging.info(f"Logged in as {self.user} (ID: {self.user.id})")
@@ -57,6 +71,9 @@ async def on_app_command_error(
 ):
     if isinstance(error, app_commands.MissingAnyRole):
         msg = "You don't have the required role to execute this command."
+    elif isinstance(error, app_commands.MissingPermissions):
+        permissions = ", ".join(error.missing_permissions).replace("_", " ")
+        msg = f"You need this permission to use the command: {permissions}."
     elif isinstance(error, app_commands.NoPrivateMessage):
         msg = "This command cannot be used in private messages."
     elif isinstance(error, app_commands.CheckFailure):
@@ -79,34 +96,6 @@ async def on_app_command_error(
         await interaction.response.send_message(msg, ephemeral=True)
 
 
-@bot.event
-async def on_command_error(ctx, error):
-    if isinstance(error, app_commands.CommandNotFound):
-        await ctx.send("Command not found. Use `^help` to see available commands.")
-    elif isinstance(error, app_commands.BotMissingPermissions):
-        await ctx.send(
-            "I don't have the necessary permissions to execute this command."
-        )
-    elif isinstance(error, app_commands.MissingPermissions):
-        await ctx.send(
-            "You don't have the necessary permissions to execute this command."
-        )
-    elif isinstance(error, commands.CommandOnCooldown):
-        await ctx.send(
-            f"This command is on cooldown. \
-                        Try again in {error.retry_after:.2f} seconds."
-        )
-    elif isinstance(error, app_commands.MissingAnyRole):
-        await ctx.send("You don't have the required role to execute this command.")
-    elif isinstance(error, app_commands.NoPrivateMessage):
-        await ctx.send("This command cannot be used in private messages.")
-    elif isinstance(error, app_commands.CheckFailure):
-        await ctx.send("You don't meet the requirements to execute this command.")
-    else:
-        logging.error(f"An error occurred: {error}")
-        await ctx.send("An unexpected error occurred. Please try again later.")
-
-
 def get_bot_token() -> str:
     env = os.getenv("ENVIRONMENT", "staging").lower()
     if env not in ("staging", "production"):
@@ -117,11 +106,20 @@ def get_bot_token() -> str:
     token = os.getenv(token_key)
     if not token:
         raise RuntimeError(f"{token_key} is not set in environment")
-    logging.info(f"Starting {cfg.DISPLAY_NAME} bot in {env.upper()} mode")
+    seasons = ", ".join(
+        f"{cfg.display_name(mode)} season {cfg.current_season(mode)}"
+        for mode in ("24p", "mk8dx")
+    )
+    logging.info(f"Starting bot in {env.upper()} mode ({seasons})")
     return token
 
 
 async def main():
+    try:
+        channel_settings.load()
+    except (OSError, sqlite3.Error):
+        # The commands still work, only with the default game everywhere.
+        logging.exception("Could not load the channel settings")
     async with bot:
         for extension in cogs:
             await bot.load_extension(extension)

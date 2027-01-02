@@ -12,6 +12,7 @@
 **/__pycache__/
 **/*.py[cod]
 .DS_Store
+data/
 docs/
 tests/
 docker-compose.yml

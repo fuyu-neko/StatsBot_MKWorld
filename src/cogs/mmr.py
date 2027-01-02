@@ -1,5 +1,4 @@
 import datetime as dt
-import os
 
 import discord
 from discord import app_commands
@@ -8,14 +7,39 @@ from discord.ext import commands
 import common.constants as constants
 import common.data_handler as data_handler
 from common import game_config as cfg
-from common.command_options import game_mode_option, reject_unsupported_season
+from common.channel_settings import resolve_mode
+from common.command_options import alias, game_mode_option, reject_unsupported_season
+
+MAX_PLAYERS = 24  # An embed has room for 25 fields
+
+
+def _base_mmr(player: dict) -> int | None:
+    """The MMR that the placement gave."""
+    placements = (c for c in player["mmrChanges"] if c["reason"] == "Placement")
+    return next((c["newMmr"] for c in placements), None)
+
+
+def _rank(player: dict) -> int | None:
+    return player.get("overallRank")
+
+
+def _events_played(player: dict) -> int:
+    return player.get("eventsPlayed", 0)
+
+
+def _names_options(func):
+    func = app_commands.describe(
+        names="comma-separated list of player names, discord ids, mkc ids (optional)",
+        season="Season number (default: current season)",
+    )(func)
+    return game_mode_option(func)
 
 
 class MMR(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @app_commands.command(name="mmr", description=f"Show {cfg.DISPLAY_NAME} Player MMR")
+    @app_commands.command(name="mmr", description="Show Player MMR")
     @app_commands.describe(
         names="comma-separated list of player names, discord ids, mkc ids (optional)",
         season="Season number (default: current season)",
@@ -25,10 +49,12 @@ class MMR(commands.Cog):
         self,
         interaction: discord.Interaction,
         names: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        season: int | None = None,
+        game_mode: str | None = None,
     ):
-        if await reject_unsupported_season(interaction, season):
+        game_mode = resolve_mode(interaction, game_mode)
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         # if multiple names are provided,
         # split them into a list and fetch MMR data for each player
@@ -49,15 +75,15 @@ class MMR(commands.Cog):
             total_mmr = 0
             total_players = 0
 
-            for name in names.split(","):
-                player = await data_handler.fetch_player_info(
-                    name.strip(), season, game_mode
-                )
-
+            name_list = [name.strip() for name in names.split(",")]
+            players = await data_handler.fetch_player_infos(
+                name_list, season, game_mode
+            )
+            for name, player in zip(name_list, players):
                 # return error message if player is not found
                 if player is None:
                     embed.add_field(
-                        name=name.strip(),
+                        name=name,
                         value="```\nPlayer Not Found\n```",
                         inline=False,
                     )
@@ -66,7 +92,7 @@ class MMR(commands.Cog):
                 # return error message if player has no MMR data
                 if "mmr" not in player:
                     embed.add_field(
-                        name=name.strip(), value="```\nPlacement\n```", inline=False
+                        name=name, value="```\nPlacement\n```", inline=False
                     )
                     continue
 
@@ -94,7 +120,7 @@ class MMR(commands.Cog):
 
     @app_commands.command(
         name="averagemmr",
-        description=f"Show {cfg.DISPLAY_NAME} Player Average MMR",
+        description="Show Player Average MMR",
     )
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
@@ -105,14 +131,14 @@ class MMR(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        season: int | None = None,
+        game_mode: str | None = None,
     ):
         await self._show_mmr(interaction, name, season, game_mode, "average")
 
     @app_commands.command(
         name="peakmmr",
-        description=f"Show {cfg.DISPLAY_NAME} Player Peak MMR",
+        description="Show Player Peak MMR",
     )
     @app_commands.describe(
         name="Lounge name, discord id, mkc id (optional)",
@@ -123,10 +149,12 @@ class MMR(commands.Cog):
         self,
         interaction: discord.Interaction,
         name: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        season: int | None = None,
+        game_mode: str | None = None,
     ):
         await self._show_mmr(interaction, name, season, game_mode, "peak")
+
+    peak = alias(peakmmr, "peak")
 
     async def _show_mmr(
         self,
@@ -136,7 +164,9 @@ class MMR(commands.Cog):
         game_mode: str | None,
         type: str,
     ):
-        if await reject_unsupported_season(interaction, season):
+        game_mode = resolve_mode(interaction, game_mode)
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -191,6 +221,102 @@ class MMR(commands.Cog):
         embed.add_field(
             name=player["name"], value=f"```\n{show_mmr}\n```", inline=False
         )
+        embed.set_footer(
+            text="MKCentral Lounge",
+            icon_url="https://raw.githubusercontent.com/VikeMK/Lounge-API/refs/heads/main/src/Lounge.Web/wwwroot/favicon.ico",
+        )
+        await interaction.followup.send(embed=embed)
+
+    @app_commands.command(name="base", description="Show Player Base (Placement) MMR")
+    @_names_options
+    async def base(
+        self,
+        interaction: discord.Interaction,
+        names: str | None = None,
+        season: int | None = None,
+        game_mode: str | None = None,
+    ):
+        await self._show_values(
+            interaction, names, season, game_mode, "Base MMR", _base_mmr, average=True
+        )
+
+    @app_commands.command(name="rank", description="Show Player Leaderboard Rank")
+    @_names_options
+    async def rank(
+        self,
+        interaction: discord.Interaction,
+        names: str | None = None,
+        season: int | None = None,
+        game_mode: str | None = None,
+    ):
+        await self._show_values(interaction, names, season, game_mode, "Rank", _rank)
+
+    @app_commands.command(name="events", description="Show Player Events Played")
+    @_names_options
+    async def events(
+        self,
+        interaction: discord.Interaction,
+        names: str | None = None,
+        season: int | None = None,
+        game_mode: str | None = None,
+    ):
+        await self._show_values(
+            interaction, names, season, game_mode, "Events Played", _events_played
+        )
+
+    async def _show_values(
+        self,
+        interaction: discord.Interaction,
+        names: str | None,
+        season: int | None,
+        game_mode: str | None,
+        title: str,
+        get_value,
+        average: bool = False,
+    ):
+        """One value of each player, optionally with their average."""
+        game_mode = resolve_mode(interaction, game_mode)
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
+            return
+        name_list = [n.strip() for n in (names or "").split(",") if n.strip()]
+        name_list = name_list or [str(interaction.user.id)]
+        if len(name_list) > MAX_PLAYERS:
+            await interaction.response.send_message(
+                f"Only up to {MAX_PLAYERS} players are supported.", ephemeral=True
+            )
+            return
+        await interaction.response.defer()
+
+        players = await data_handler.fetch_player_infos(name_list, season, game_mode)
+        if len(players) == 1 and players[0] is None:
+            await interaction.followup.send(
+                f"Player '{name_list[0]}' not found.", ephemeral=True
+            )
+            return
+
+        embed = discord.Embed(
+            title=f"S{season} {title} - {cfg.label(game_mode)}",
+            timestamp=dt.datetime.now(dt.UTC),
+        )
+        if len(players) == 1:
+            rank_data = constants.get_rank_info(players[0].get("rank", ""))
+            embed.url = cfg.player_url(players[0]["playerId"], game_mode)
+            embed.colour = int(rank_data["color"][1:], 16)
+
+        values = []
+        for name, player in zip(name_list, players):
+            value = "Player Not Found"
+            if player is not None:
+                name, value = player["name"], get_value(player)
+                if value is None:
+                    value = "N/A"
+                else:
+                    values.append(value)
+            embed.add_field(name=name, value=f"```\n{value}\n```", inline=False)
+        if average and len(players) > 1:
+            text = f"{sum(values) / len(values):.1f}" if values else "N/A"
+            embed.add_field(name="Average", value=f"```\n{text}\n```", inline=False)
         embed.set_footer(
             text="MKCentral Lounge",
             icon_url="https://raw.githubusercontent.com/VikeMK/Lounge-API/refs/heads/main/src/Lounge.Web/wwwroot/favicon.ico",

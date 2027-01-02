@@ -70,7 +70,7 @@ def create_h2h_plot(
     ax_header.text(
         0.08,
         0.5,
-        f"MKCentral {cfg.DISPLAY_NAME} Lounge",
+        f"MKCentral {cfg.display_name(game_mode)} Lounge",
         transform=ax_header.transAxes,
         fontsize=13,
         fontweight="bold",

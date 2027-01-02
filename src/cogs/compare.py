@@ -1,6 +1,5 @@
 import datetime as dt
 import logging
-import os
 
 import discord
 from discord import app_commands
@@ -8,6 +7,7 @@ from discord.ext import commands
 
 import common.data_handler as data_handler
 from common import game_config as cfg
+from common.channel_settings import resolve_mode
 from common.command_options import (
     CARD,
     CLASSIC,
@@ -15,7 +15,7 @@ from common.command_options import (
     reject_unsupported_season,
     style_option,
 )
-from common.plotting import create_h2h_plot, create_partner_plot
+from common.plotting import create_h2h_plot, create_partner_plot, draw
 from common.stats_card import create_h2h_card
 
 
@@ -53,11 +53,13 @@ class Compare(commands.Cog):
         interaction: discord.Interaction,
         name1: str,
         name2: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        season: int | None = None,
+        game_mode: str | None = None,
         style: str = CLASSIC,
     ):
-        if await reject_unsupported_season(interaction, season):
+        game_mode = resolve_mode(interaction, game_mode)
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -66,13 +68,14 @@ class Compare(commands.Cog):
             name2 = name1
             name1 = str(interaction.user.id)
 
-        p1 = await data_handler.fetch_player_info(name1, season, game_mode)
+        p1, p2 = await data_handler.fetch_player_infos(
+            [name1, name2], season, game_mode
+        )
         if p1 is None:
             await interaction.followup.send(
                 f"Player '{name1}' not found.", ephemeral=True
             )
             return
-        p2 = await data_handler.fetch_player_info(name2, season, game_mode)
         if p2 is None:
             await interaction.followup.send(
                 f"Player '{name2}' not found.", ephemeral=True
@@ -214,7 +217,9 @@ class Compare(commands.Cog):
             "recent": recent,
         }
 
-        plot_image = create_h2h_plot(stats=stats, season=season, game_mode=game_mode)
+        plot_image = await draw(
+            create_h2h_plot, stats=stats, season=season, game_mode=game_mode
+        )
         file = discord.File(plot_image, filename="h2h.png")
 
         embed = discord.Embed(
@@ -245,10 +250,12 @@ class Compare(commands.Cog):
         interaction: discord.Interaction,
         name1: str,
         name2: str | None = None,
-        season: int | None = int(os.getenv("CURRENT_SEASON")),
-        game_mode: str | None = cfg.DEFAULT_GAME_MODE,
+        season: int | None = None,
+        game_mode: str | None = None,
     ):
-        if await reject_unsupported_season(interaction, season):
+        game_mode = resolve_mode(interaction, game_mode)
+        season = cfg.resolve_season(season, game_mode)
+        if await reject_unsupported_season(interaction, season, game_mode):
             return
         await interaction.response.defer()
 
@@ -256,13 +263,14 @@ class Compare(commands.Cog):
             name2 = name1
             name1 = str(interaction.user.id)
 
-        p1 = await data_handler.fetch_player_info(name1, season, game_mode)
+        p1, p2 = await data_handler.fetch_player_infos(
+            [name1, name2], season, game_mode
+        )
         if p1 is None:
             await interaction.followup.send(
                 f"Player '{name1}' not found.", ephemeral=True
             )
             return
-        p2 = await data_handler.fetch_player_info(name2, season, game_mode)
         if p2 is None:
             await interaction.followup.send(
                 f"Player '{name2}' not found.", ephemeral=True
@@ -302,7 +310,7 @@ class Compare(commands.Cog):
         if not partner_ids:
             await interaction.followup.send(
                 f"{p1['name']} and {p2['name']} have not played as partners "
-                f"in {game_mode} S{season}.",
+                f"in {cfg.short_label(game_mode)} S{season}.",
                 ephemeral=True,
             )
             return
@@ -382,8 +390,8 @@ class Compare(commands.Cog):
             "recent": recent,
         }
 
-        plot_image = create_partner_plot(
-            stats=stats, season=season, game_mode=game_mode
+        plot_image = await draw(
+            create_partner_plot, stats=stats, season=season, game_mode=game_mode
         )
         file = discord.File(plot_image, filename="partner.png")
 

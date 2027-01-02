@@ -3,4 +3,7 @@ services:
     build: .
     # Read when the container starts; .env is never copied into the image.
     env_file: .env
+    # Keeps the settings of the channels when the container is replaced.
+    volumes:
+      - ./data:/app/data
     restart: unless-stopped
